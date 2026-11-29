@@ -62,7 +62,7 @@ def _coverage_statement(item: ProjectImageCoverage, retrieved_at: str) -> str:
         item.state,
         item.detail_sha256,
         item.list_sha256,
-        retrieved_at,
+        item.checked_at or retrieved_at,
         item.note,
     )
     return (
