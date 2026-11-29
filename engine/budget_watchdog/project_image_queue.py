@@ -72,6 +72,19 @@ _REQUEUE_BLOCKED_SQL = (
     "'source_server_error', 'source_network_error') AND image_tasks.updated_at <= ?)) "
     "ORDER BY image_tasks.priority, image_tasks.contract_id LIMIT ?"
 )
+_LAST_RECHECKED_CONFLICT_SQL = """
+    SELECT attempts.contract_id, attempts.attempted_at, attempts.note
+    FROM image_attempts AS attempts
+    JOIN (
+        SELECT history.contract_id, MAX(history.attempt_id) AS attempt_id
+        FROM image_attempts AS history
+        JOIN image_tasks AS tasks USING (contract_id)
+        WHERE history.status = 'count_conflict'
+          AND tasks.status NOT IN ('verified_exact', 'no_images', 'count_conflict')
+          AND tasks.detail_sha256 IS NOT NULL AND tasks.list_sha256 IS NOT NULL
+        GROUP BY history.contract_id
+    ) AS saved USING (attempt_id)
+"""
 
 
 def _connect(path: Path) -> sqlite3.Connection:
@@ -106,6 +119,13 @@ class ImageCoverageTask:
 class ImageCoverageSummary:
     total_tasks: int
     status_counts: dict[str, int]
+
+
+@dataclass(frozen=True, slots=True)
+class ImagePublicationSnapshot:
+    coverage: tuple[ProjectImageCoverage, ...]
+    images: tuple[AcquiredProjectImage, ...]
+    summary: ImageCoverageSummary
 
 
 SCHEMA = """
@@ -729,35 +749,57 @@ class ImageCoverageQueue:
     def publication_records(
         self,
     ) -> tuple[tuple[ProjectImageCoverage, ...], tuple[AcquiredProjectImage, ...]]:
+        snapshot = self.publication_snapshot()
+        return snapshot.coverage, snapshot.images
+
+    def publication_snapshot(self) -> ImagePublicationSnapshot:
+        """Keep the last checked conflict while its replacement is being sought."""
         connection = _connect(self._path)
         connection.row_factory = sqlite3.Row
         try:
-            coverage_rows = connection.execute(
-                "SELECT * FROM image_tasks WHERE status IN "
-                "('verified_exact', 'no_images', 'count_conflict') ORDER BY contract_id"
-            ).fetchall()
-            image_rows = connection.execute(
-                "SELECT image_records.* FROM image_records "
-                "JOIN image_tasks USING (contract_id) WHERE image_tasks.status IN "
-                "('verified_exact', 'no_images', 'count_conflict') ORDER BY image_id"
-            ).fetchall()
+            connection.execute("BEGIN")
+            tasks = connection.execute("SELECT * FROM image_tasks ORDER BY contract_id").fetchall()
+            saved_conflicts = {}
+            if any(row["status"] not in _TERMINAL_STATES and row["detail_sha256"] for row in tasks):
+                saved_conflicts = {
+                    row["contract_id"]: row
+                    for row in connection.execute(_LAST_RECHECKED_CONFLICT_SQL)
+                }
+            counts: Counter[str] = Counter()
+            coverage = []
+            for task in tasks:
+                prior = saved_conflicts.get(task["contract_id"])
+                state = "count_conflict" if prior is not None else task["status"]
+                counts[state] += 1
+                if state in _TERMINAL_STATES:
+                    coverage.append(self._coverage(task, state, prior))
+            contract_ids = {item.contract_id for item in coverage}
+            images = tuple(
+                self._acquired_image(row)
+                for row in connection.execute("SELECT * FROM image_records ORDER BY image_id")
+                if row["contract_id"] in contract_ids
+            )
         finally:
             connection.close()
-        coverage = tuple(self._coverage(row) for row in coverage_rows)
-        images = tuple(self._acquired_image(row) for row in image_rows)
-        return coverage, images
+        summary = ImageCoverageSummary(len(tasks), dict(sorted(counts.items())))
+        return ImagePublicationSnapshot(tuple(coverage), images, summary)
 
     @staticmethod
-    def _coverage(row: sqlite3.Row) -> ProjectImageCoverage:
+    def _coverage(
+        row: sqlite3.Row, state: str, prior_conflict: sqlite3.Row | None
+    ) -> ProjectImageCoverage:
         return ProjectImageCoverage(
             contract_id=row["contract_id"],
             summary_count=row["summary_count"],
             endpoint_count=row["endpoint_count"],
             has_images=bool(row["has_images"]),
-            state=row["status"],
+            state=state,
             detail_sha256=row["detail_sha256"],
             list_sha256=row["list_sha256"],
-            note=row["last_note"],
+            note=row["last_note"] if prior_conflict is None else prior_conflict["note"],
+            checked_at=row["updated_at"]
+            if prior_conflict is None
+            else prior_conflict["attempted_at"],
         )
 
     @staticmethod

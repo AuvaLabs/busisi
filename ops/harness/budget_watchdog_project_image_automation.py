@@ -384,17 +384,17 @@ def run_cycle(*, limit: int | None, publish: bool, workers: int | None = None) -
                 "requeued_recoverable_blocked": requeued_blocked,
                 "release_id": prior_release_id,
             }
-        coverage, images = queue.publication_records()
+        snapshot = queue.publication_snapshot()
         build_project_image_bundle(
-            coverage,
-            images,
+            snapshot.coverage,
+            snapshot.images,
             now.isoformat(),
             CANDIDATE,
             previous_manifest=previous,
         )
         release = finalize_coverage_release(
             CANDIDATE,
-            summary=queue.summary(),
+            summary=snapshot.summary,
             source_sha256=SOURCE_SHA256,
             released_at=now,
             previous_manifest=previous,
