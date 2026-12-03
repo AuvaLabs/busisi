@@ -46,7 +46,9 @@ import { alertsRss } from './alerts-feed.js';
 import { communityNeedsBody } from './community-needs-content.js';
 import { getPovertyStatus } from './poverty-status-query.js';
 import { getAlertFeed } from './alerts-query.js';
+import { dpwhProgressRelease } from './research-data.js';
 import {
+  dpwhProgressBody,
   fy2027ChangeConcentrationBody,
   fy2027HealthFacilityChangesBody,
   fy2027StageChangesBody,
@@ -371,6 +373,20 @@ const FY2027_HEALTH_FACILITY_CHANGES_SCHEMA = Object.freeze({
   isPartOf: { '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/` },
 });
 
+const DPWH_PROGRESS_PATH = '/research/dpwh-progress-and-completion/';
+const DPWH_PROGRESS_SCHEMA = Object.freeze({
+  '@context': 'https://schema.org',
+  '@type': 'AnalysisNewsArticle',
+  headline: dpwhProgressRelease.story.headline,
+  url: dpwhProgressRelease.manifest.canonical_url,
+  description: dpwhProgressRelease.story.deck,
+  datePublished: dpwhProgressRelease.manifest.published_at,
+  dateModified: dpwhProgressRelease.manifest.published_at,
+  inLanguage: dpwhProgressRelease.story.language,
+  isAccessibleForFree: true,
+  isPartOf: { '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/` },
+});
+
 const RESEARCH_RELEASE_HISTORY_SCHEMA = Object.freeze({
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
@@ -657,6 +673,14 @@ const fy2027HealthFacilityChanges = () => page(document({
   schema: FY2027_HEALTH_FACILITY_CHANGES_SCHEMA,
 }));
 
+const dpwhProgress = () => page(document({
+  title: `${dpwhProgressRelease.story.headline} | Busisi`,
+  description: dpwhProgressRelease.story.deck,
+  canonicalPath: DPWH_PROGRESS_PATH,
+  body: dpwhProgressBody,
+  schema: DPWH_PROGRESS_SCHEMA,
+}));
+
 const researchReleaseHistory = () => page(document({
   title: 'Corrections and research release history | Busisi',
   description: 'Inspect every published Busisi research version and see whether it is a correction, data update, or editorial addition.',
@@ -835,6 +859,7 @@ const sitemap = () => response(`<?xml version="1.0" encoding="UTF-8"?>
   <url><loc>${SITE.origin}/research/fy2027-nep-house-changes/</loc><lastmod>2026-11-04</lastmod></url>
   <url><loc>${SITE.origin}/research/fy2027-change-concentration/</loc><lastmod>2026-11-05</lastmod></url>
   <url><loc>${SITE.origin}/research/fy2027-health-facility-changes/</loc><lastmod>2026-11-25</lastmod></url>
+  <url><loc>${SITE.origin}${DPWH_PROGRESS_PATH}</loc><lastmod>${dpwhProgressRelease.manifest.published_at}</lastmod></url>
   <url><loc>${SITE.origin}/research/releases/</loc><lastmod>2026-11-05</lastmod></url>
   <url><loc>${SITE.origin}/methodology/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/projects/corazon-2022-combined/</loc><lastmod>2026-11-03</lastmod></url>
@@ -886,6 +911,7 @@ Official source records and checked FY2027 stage comparisons are public. Suggest
 - FY2027 NEP-to-House project-list investigation: ${SITE.origin}/research/fy2027-nep-house-changes/
 - FY2027 change-concentration investigation: ${SITE.origin}/research/fy2027-change-concentration/
 - FY2027 health-facility list investigation: ${SITE.origin}/research/fy2027-health-facility-changes/
+- DPWH contract progress and completion investigation: ${SITE.origin}${DPWH_PROGRESS_PATH}
 - Corrections and research release history: ${SITE.origin}/research/releases/
 - Methodology: ${SITE.origin}/methodology/
 
@@ -907,6 +933,7 @@ Official source records and checked FY2027 stage comparisons are public. Suggest
 - Ready FY2027 stage-change editorial package: ${SITE.origin}/data/research/fy2027-nep-house-changes/v1/editorial-package.json
 - Ready FY2027 concentration editorial package: ${SITE.origin}/data/research/fy2027-change-concentration/v1/editorial-package.json
 - Ready FY2027 health-facility editorial package: ${SITE.origin}/data/research/fy2027-health-facility-changes/v1/editorial-package.json
+- Ready DPWH progress and completion editorial package: ${dpwhProgressRelease.editorial_package.package_base_url}/editorial-package.json
 - Research release history: ${SITE.origin}/data/research/release-history.json
 
 ## Evidence and publication rules
@@ -927,7 +954,7 @@ Official source records and checked FY2027 stage comparisons are public. Suggest
 `, { type: 'text/plain; charset=utf-8' });
 
 const assets = (path) => {
-  if (path === '/assets/site.css' || path === '/assets/site-visual-v2.css' || path === '/assets/site-visual-v3.css' || path === '/assets/site-visual-v4.css' || path === '/assets/site-visual-v5.css' || path === '/assets/site-visual-v6.css' || path === '/assets/site-visual-v7.css' || path === '/assets/site-visual-v8.css' || path === '/assets/site-visual-v9.css' || path === '/assets/site-visual-v10.css' || path === '/assets/site-visual-v11.css' || path === '/assets/site-visual-v12.css' || path === '/assets/site-visual-v13.css' || path === '/assets/site-visual-v14.css' || path === '/assets/site-visual-v15.css' || path === '/assets/site-visual-v16.css' || path === '/assets/site-visual-v17.css' || path === '/assets/site-visual-v18.css' || path === '/assets/site-visual-v19.css' || path === '/assets/site-visual-v20.css' || path === '/assets/site-visual-v21.css') {
+  if (path === '/assets/site.css' || path === '/assets/site-visual-v2.css' || path === '/assets/site-visual-v3.css' || path === '/assets/site-visual-v4.css' || path === '/assets/site-visual-v5.css' || path === '/assets/site-visual-v6.css' || path === '/assets/site-visual-v7.css' || path === '/assets/site-visual-v8.css' || path === '/assets/site-visual-v9.css' || path === '/assets/site-visual-v10.css' || path === '/assets/site-visual-v11.css' || path === '/assets/site-visual-v12.css' || path === '/assets/site-visual-v13.css' || path === '/assets/site-visual-v14.css' || path === '/assets/site-visual-v15.css' || path === '/assets/site-visual-v16.css' || path === '/assets/site-visual-v17.css' || path === '/assets/site-visual-v18.css' || path === '/assets/site-visual-v19.css' || path === '/assets/site-visual-v20.css' || path === '/assets/site-visual-v21.css' || path === '/assets/site-visual-v22.css') {
     return response(siteCss, { type: 'text/css; charset=utf-8', cache: 'public, max-age=604800, immutable' });
   }
   if (path === '/assets/favicon.svg') {
@@ -1014,6 +1041,7 @@ const route = (path) => {
   if (path === '/research/fy2027-nep-house-changes' || path === '/research/fy2027-nep-house-changes/') return fy2027StageChanges();
   if (path === '/research/fy2027-change-concentration' || path === '/research/fy2027-change-concentration/') return fy2027ChangeConcentration();
   if (path === '/research/fy2027-health-facility-changes' || path === '/research/fy2027-health-facility-changes/') return fy2027HealthFacilityChanges();
+  if (path === DPWH_PROGRESS_PATH.slice(0, -1) || path === DPWH_PROGRESS_PATH) return dpwhProgress();
   if (path === '/research/releases' || path === '/research/releases/') return researchReleaseHistory();
   if (path === '/sources' || path === '/sources/') return sources();
   if (path === '/watch' || path === '/watch/') return watch();
@@ -1058,6 +1086,7 @@ export default {
       || url.pathname === '/api/v1/research/fy2027-nep-house-changes'
       || url.pathname === '/api/v1/research/fy2027-change-concentration'
       || url.pathname === '/api/v1/research/fy2027-health-facility-changes'
+      || url.pathname === '/api/v1/research/dpwh-progress-and-completion'
       || ((url.pathname === '/healthz' || url.pathname.startsWith('/api/')) && env.DB))) {
       return dataWorker.fetch(request, env);
     }

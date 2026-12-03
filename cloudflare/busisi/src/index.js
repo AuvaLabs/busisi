@@ -95,6 +95,7 @@ import {
 } from './accountability-query.js';
 import { getAlertFeed } from './alerts-query.js';
 import {
+  dpwhProgressRelease,
   fy2027ChangeConcentrationRelease,
   fy2027HealthFacilityChangesRelease,
   fy2027StageChangesRelease,
@@ -318,6 +319,16 @@ const apiResponse = async (request, environment, url) => {
         review_scope: 'published_fy2027_health_facility_project_list_comparison',
       },
       data: fy2027HealthFacilityChangesRelease,
+    });
+  }
+  if (url.pathname === '/api/v1/research/dpwh-progress-and-completion') {
+    return jsonResponse({
+      meta: {
+        story_id: dpwhProgressRelease.manifest.story_id,
+        version: dpwhProgressRelease.manifest.version,
+        review_scope: 'saved_dpwh_contract_status_and_progress',
+      },
+      data: dpwhProgressRelease,
     });
   }
   if (url.pathname === '/api/v1/public-services-summary') {
