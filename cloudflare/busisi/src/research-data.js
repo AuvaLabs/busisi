@@ -38,6 +38,16 @@ import healthManifest from '../public/data/research/fy2027-health-facility-chang
 import healthProjectExamples from '../public/data/research/fy2027-health-facility-changes/v1/project-examples.json' with { type: 'json' };
 import healthSources from '../public/data/research/fy2027-health-facility-changes/v1/sources.json' with { type: 'json' };
 import healthStory from '../public/data/research/fy2027-health-facility-changes/v1/story.json' with { type: 'json' };
+import progressChartData from '../public/data/research/dpwh-progress-and-completion/v1/chart-data.json' with { type: 'json' };
+import progressClaims from '../public/data/research/dpwh-progress-and-completion/v1/claims.json' with { type: 'json' };
+import progressEditorialPackage from '../public/data/research/dpwh-progress-and-completion/v1/editorial-package.json' with { type: 'json' };
+import progressFindings from '../public/data/research/dpwh-progress-and-completion/v1/findings.json' with { type: 'json' };
+import progressInvestigations from '../public/data/research/dpwh-progress-and-completion/v1/investigations.json' with { type: 'json' };
+import progressLimitations from '../public/data/research/dpwh-progress-and-completion/v1/limitations.json' with { type: 'json' };
+import progressManifest from '../public/data/research/dpwh-progress-and-completion/v1/manifest.json' with { type: 'json' };
+import progressProjectExamples from '../public/data/research/dpwh-progress-and-completion/v1/project-examples.json' with { type: 'json' };
+import progressSources from '../public/data/research/dpwh-progress-and-completion/v1/sources.json' with { type: 'json' };
+import progressStory from '../public/data/research/dpwh-progress-and-completion/v1/story.json' with { type: 'json' };
 import releaseHistory from '../public/data/research/release-history.json' with { type: 'json' };
 
 export const multipurposeBuildingsRelease = Object.freeze({
@@ -92,9 +102,37 @@ export const fy2027HealthFacilityChangesRelease = Object.freeze({
   editorial_package: healthEditorialPackage,
 });
 
+export const dpwhProgressRelease = Object.freeze({
+  chart_data: progressChartData,
+  claims: progressClaims,
+  editorial_package: progressEditorialPackage,
+  findings: progressFindings,
+  investigations: progressInvestigations,
+  limitations: progressLimitations,
+  manifest: progressManifest,
+  project_examples: progressProjectExamples,
+  sources: progressSources,
+  story: progressStory,
+});
+
 export const researchReleaseHistory = Object.freeze(releaseHistory);
 
 export const researchCatalogue = Object.freeze([
+  {
+    story_id: progressManifest.story_id,
+    slug: progressManifest.slug,
+    headline: progressManifest.headline,
+    status: progressManifest.status,
+    version: progressManifest.version,
+    published_at: progressManifest.published_at,
+    data_cutoff: progressManifest.data_cutoff,
+    canonical_url: progressManifest.canonical_url,
+    package_sha256: progressManifest.package_sha256,
+    manifest_url: progressEditorialPackage.manifest_url,
+    story_url: progressEditorialPackage.story_url,
+    editorial_package_url: `${progressEditorialPackage.package_base_url}/editorial-package.json`,
+    summary: progressStory.deck,
+  },
   {
     story_id: manifest.story_id,
     slug: manifest.slug,

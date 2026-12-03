@@ -1,0 +1,22 @@
+[
+  {
+    "access_provider": "BetterGov PH via Hugging Face",
+    "id": "dpwh-saved-delivery",
+    "publisher": "Department of Public Works and Highways",
+    "retrieved_at": "2026-11-02",
+    "scope": "Saved delivery fields for FY2024 through FY2026 contracts",
+    "sha256": "5b411cf3f112fabd1913c70681791e5e2b78b43a8393f489f48bd882f154e123",
+    "source_kind": "curated_official_extract",
+    "source_url": "https://huggingface.co/datasets/bettergovph/dpwh-transparency-data/resolve/648ea96af4f7625d606fda0b78803917913a26b7/dpwh_transparency_data.parquet"
+  },
+  {
+    "access_provider": "PhilGEPS",
+    "id": "lamo-philgeps-invitation",
+    "publisher": "DPWH Nueva Vizcaya 2nd District Engineering Office",
+    "retrieved_at": "2026-12-03",
+    "scope": "Invitation to bid, Lamo Bridge contract 25BJ0015",
+    "sha256": "62e98e12302063562eb3b1fdd6172ce4ab1b11d242f4fed686d0c733e133cfbc",
+    "source_kind": "official_record",
+    "source_url": "https://notices.philgeps.gov.ph/GEPSNONPILOT/Tender/PrintableBidNoticeAbstractUI.aspx?refid=11473763"
+  }
+]

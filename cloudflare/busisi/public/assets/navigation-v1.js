@@ -1,7 +1,7 @@
 const header = document.querySelector('.site-header');
 const toggle = document.querySelector('.nav-toggle');
 const navigation = document.querySelector('#primary-navigation');
-const mobile = window.matchMedia('(max-width: 720px)');
+const mobile = window.matchMedia('(max-width: 960px)');
 
 const setOpen = (open, { restoreFocus = false } = {}) => {
   if (!header || !toggle || !navigation) return;

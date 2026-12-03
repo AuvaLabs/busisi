@@ -1,0 +1,14 @@
+[
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "question": "When a DPWH contract shows 100%, what can we verify?",
+    "result": "5,744 contracts show 100% progress and are marked ongoing.",
+    "state": "partial"
+  },
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "question": "Did the government accept or pay for the work?",
+    "result": "No acceptance or payment document was verified for these examples.",
+    "state": "evidence_gap"
+  }
+]

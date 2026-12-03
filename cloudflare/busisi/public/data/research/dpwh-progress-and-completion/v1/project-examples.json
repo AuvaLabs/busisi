@@ -1,0 +1,56 @@
+{
+  "completed_examples": [
+    {
+      "contract_id": "24HA0162",
+      "fiscal_year": "2024",
+      "mismatch": "completed_below_100",
+      "progress": "0.0",
+      "reader_url": "/contracts/24HA0162/",
+      "reported_completion_date": "2025-06-10",
+      "status": "Completed",
+      "title": "COMPLETION OF MULTI-PURPOSE BUILDING (PHASE II), BARANGAY BUNGAHAN, ANTEQUERA, BOHOL"
+    },
+    {
+      "contract_id": "25BJ0015",
+      "fiscal_year": "2025",
+      "mismatch": "completed_below_100",
+      "progress": "0.0",
+      "reader_url": "/contracts/25BJ0015/",
+      "reported_completion_date": "2025-04-01",
+      "status": "Completed",
+      "title": "OO1: ENSURE SAFE AND RELIABLE NATIONAL ROAD SYSTEM - BRIDGE PROGRAM - REHABILITATION/ MAJOR REPAIR OF PERMANENT BRIDGES - LAMO BR. (B01256LZ) ALONG DM JCT-MALASIN RD, DUPAX DEL NORTE, NUEVA VIZCAYA"
+    }
+  ],
+  "labasan": [
+    {
+      "contract_id": "25OB0135",
+      "fiscal_year": "2025",
+      "mismatch": null,
+      "progress": "99.71",
+      "reader_url": "/contracts/25OB0135/",
+      "reported_completion_date": null,
+      "status": "On-Going",
+      "title": "CONSTRUCTION OF SLOPE PROTECTION STRUCTURE ALONG LABASAN RIVER (EAST BANK), PHASE 1, PACKAGE 4, TAGUIG CITY"
+    },
+    {
+      "contract_id": "25OB0136",
+      "fiscal_year": "2025",
+      "mismatch": "ongoing_at_100",
+      "progress": "100.0",
+      "reader_url": "/contracts/25OB0136/",
+      "reported_completion_date": null,
+      "status": "On-Going",
+      "title": "CONSTRUCTION OF SLOPE PROTECTION STRUCTURE ALONG LABASAN RIVER (EAST BANK), PHASE 1, PACKAGE 5, TAGUIG CITY"
+    },
+    {
+      "contract_id": "25OB0137",
+      "fiscal_year": "2025",
+      "mismatch": "ongoing_at_100",
+      "progress": "100.0",
+      "reader_url": "/contracts/25OB0137/",
+      "reported_completion_date": null,
+      "status": "On-Going",
+      "title": "CONSTRUCTION OF SLOPE PROTECTION STRUCTURE ALONG LABASAN RIVER (EAST BANK), PHASE 1, PACKAGE 6, TAGUIG CITY"
+    }
+  ]
+}

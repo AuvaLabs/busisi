@@ -1,0 +1,153 @@
+{
+  "audience": "Filipino public",
+  "canonical_url": "https://busisi.org/research/dpwh-progress-and-completion/",
+  "data_cutoff": "2026-01-22",
+  "deck": "See why two fields can tell different stories, how one phase can have several contracts, and which documents would settle the question.",
+  "editorial_format": "question-led-v1",
+  "editorial_status": "ready",
+  "headline": "When a DPWH contract shows 100%, what can we verify?",
+  "language": "en-PH",
+  "method_summary": {
+    "denominators": [
+      "56,887 distinct saved contracts across FY2024–2026. Regional tables count contracts by their recorded region."
+    ],
+    "question_definition": "Compare the status and numeric progress fields in the same saved row. Count distinct contract IDs. Values outside 0–100% are left out of both mismatch counts.",
+    "reference_years": [
+      "2024",
+      "2025",
+      "2026"
+    ],
+    "units": [
+      "contract records",
+      "percent progress reported in the source"
+    ]
+  },
+  "next_checks": [
+    {
+      "office": "DPWH Metro Manila 1st District Engineering Office",
+      "question": "Which reach of the Labasan River east bank did Package 6 cover, and when was its status updated?",
+      "record": "Package 6 plans and latest dated progress report for 25OB0137"
+    },
+    {
+      "office": "DPWH Nueva Vizcaya 2nd District Engineering Office",
+      "question": "Was the specified work on the Lamo Bridge girders accepted?",
+      "record": "Signed inspection and acceptance record for 25BJ0015"
+    },
+    {
+      "office": "DPWH Bohol 1st District Engineering Office",
+      "question": "Which parts of the Bungahan building did the office accept under Phase II?",
+      "record": "Phase II scope and signed inspection and acceptance record for 24HA0162"
+    }
+  ],
+  "schema_version": "1.1",
+  "sections": [
+    {
+      "claim_ids": [
+        "records-checked",
+        "ongoing-at-100",
+        "completed-below-100"
+      ],
+      "copy": [
+        "In Busisi’s saved Department of Public Works and Highways (DPWH) records, 5,744 contracts show 100% progress and are marked ongoing. 7 contracts are marked completed with progress below 100%.",
+        "The two fields disagree. A later record or a signed inspection and acceptance document could explain whether the status is out of date or whether work still needs to be checked."
+      ],
+      "editorial_role": "short_answer",
+      "heading": "The short answer",
+      "id": "short-answer",
+      "limitation_ids": [
+        "saved-records"
+      ],
+      "narration_eligible": true,
+      "section_type": "finding",
+      "source_ids": [
+        "dpwh-saved-delivery"
+      ],
+      "visual_refs": [
+        "chart_data.totals"
+      ]
+    },
+    {
+      "claim_ids": [
+        "ongoing-phase",
+        "ongoing-package",
+        "ongoing-phase-and-package",
+        "labasan-packages"
+      ],
+      "copy": [
+        "The saved DPWH file lists three east-bank contracts for Labasan River Phase 1 separately. Package 4 shows 99.71%. Packages 5 and 6 show 100%. All three say ongoing.",
+        "Of the contracts marked ongoing at 100%, 303 titles say phase and 228 say package. 9 titles appear in both counts. If you are checking a site, start with the contract ID so you know which part the percentage describes.",
+        "A phase is a part of a larger job. An agency can divide that phase into separately contracted pieces called packages. In Taguig, the percentage belongs to the named package, so the three percentages cannot tell you whether the whole riverbank project was finished."
+      ],
+      "editorial_role": "finding",
+      "heading": "One riverbank, one phase, three contracts",
+      "id": "one-phase-three-packages",
+      "limitation_ids": [
+        "title-labels"
+      ],
+      "narration_eligible": true,
+      "section_type": "finding",
+      "source_ids": [
+        "dpwh-saved-delivery"
+      ],
+      "visual_refs": [
+        "project_examples.labasan"
+      ]
+    },
+    {
+      "claim_ids": [
+        "lamo-bid-scope",
+        "bungahan-phase-ii"
+      ],
+      "copy": [
+        "The Lamo Bridge contract is marked completed with 0% progress in the saved record. The official invitation to bid identifies the work as strengthening the bridge girders with carbon fiber.",
+        "Phase II of a multipurpose building in Bungahan, Bohol is marked completed with 0% progress. The record gives June 10, 2025 as its completion date.",
+        "The bridge notice makes the scope easier to verify. It gives a reader a specific question to ask about the work on the girders. The Bohol contract title tells us which phase to ask about."
+      ],
+      "editorial_role": "finding",
+      "heading": "The bridge and building both say completed at 0%",
+      "id": "bridge-and-building",
+      "limitation_ids": [
+        "bid-scope"
+      ],
+      "narration_eligible": true,
+      "section_type": "finding",
+      "source_ids": [
+        "dpwh-saved-delivery",
+        "lamo-philgeps-invitation"
+      ],
+      "visual_refs": [
+        "project_examples.completed_examples"
+      ]
+    },
+    {
+      "claim_ids": [
+        "labasan-packages",
+        "lamo-bid-scope",
+        "bungahan-phase-ii"
+      ],
+      "copy": [
+        "Ask the responsible DPWH district office for the latest dated progress report and the inspection and acceptance record for the same contract ID. If the question is how much was paid, request the payment record for that contract separately.",
+        "These saved records establish a reporting mismatch. For the examples shown, physical completion, government acceptance, and payment remain unconfirmed in this article."
+      ],
+      "editorial_role": "limits",
+      "heading": "What would settle these discrepancies?",
+      "id": "limits",
+      "limitation_ids": [
+        "bid-scope"
+      ],
+      "narration_eligible": true,
+      "section_type": "finding",
+      "source_ids": [
+        "dpwh-saved-delivery",
+        "lamo-philgeps-invitation"
+      ],
+      "visual_refs": []
+    }
+  ],
+  "source_ids": [
+    "dpwh-saved-delivery",
+    "lamo-philgeps-invitation"
+  ],
+  "story_id": "dpwh-progress-and-completion-2026",
+  "version": 1
+}

@@ -1,0 +1,65 @@
+{
+  "canonical_url": "https://busisi.org/research/dpwh-progress-and-completion/",
+  "data_cutoff": "2026-01-22",
+  "editorial_ready": true,
+  "files": [
+    {
+      "bytes": 3657,
+      "path": "chart-data.json",
+      "sha256": "533aab2d5dde9d7aca21a3ff73b9f047a6e87768002114366463d62af2738fe7"
+    },
+    {
+      "bytes": 3422,
+      "path": "claims.json",
+      "sha256": "fc49feab2a98ff1d1e7eb474ff4a85e1359af52953302631f894735205a6ab23"
+    },
+    {
+      "bytes": 2055,
+      "path": "editorial-package.json",
+      "sha256": "5fdcfa238f17b750e42d08e88f680df6fa1ee65168dc9c0e481f26b8f4ae38e5"
+    },
+    {
+      "bytes": 1308,
+      "path": "findings.json",
+      "sha256": "99d1bd061762ecf0e5f6361076369ccfd9e6aeda6c0281c9e01261fc4cf451ec"
+    },
+    {
+      "bytes": 454,
+      "path": "investigations.json",
+      "sha256": "bc37f0bbdb3d2b37113fcbe9260d4044ac0fc5691303a6fa5ad24a2f4357723a"
+    },
+    {
+      "bytes": 484,
+      "path": "limitations.json",
+      "sha256": "903b5a9fb93e0bbccb43065a9166c2013ff1e88038a994e48357f43265368e12"
+    },
+    {
+      "bytes": 2006,
+      "path": "project-examples.json",
+      "sha256": "5a42c444dbcf087f731a4d01fbded95ab0790dbd674111fbffe75c476603d951"
+    },
+    {
+      "bytes": 1058,
+      "path": "sources.json",
+      "sha256": "3904b30e84ba4cc68573ed8485182979ebdb27db5be4e7c4fcd337d9e4d4e826"
+    },
+    {
+      "bytes": 6190,
+      "path": "story.json",
+      "sha256": "b691d8b38946378f2508c12f21d7d10ed2d9cc9f1fdc9ce7e12c20ff7c6c0df4"
+    }
+  ],
+  "headline": "When a DPWH contract shows 100%, what can we verify?",
+  "max_source_age_days": 7,
+  "methodology_version": "dpwh-progress-v1",
+  "package_sha256": "814e698bb49f809bfb6100385b9c4ec559ed72519792c93e25aa7a23b174a630",
+  "published_at": "2026-12-03",
+  "schema_version": "1.1",
+  "slug": "dpwh-progress-and-completion",
+  "source_artifact_sha256": "5b411cf3f112fabd1913c70681791e5e2b78b43a8393f489f48bd882f154e123",
+  "source_checked_at": "2026-12-03",
+  "status": "published",
+  "story_id": "dpwh-progress-and-completion-2026",
+  "supersedes": null,
+  "version": 1
+}
