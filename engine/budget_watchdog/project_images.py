@@ -7,7 +7,7 @@ import re
 import struct
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import Any, cast
+from typing import Any
 from urllib.parse import unquote, urlparse
 
 _CONTRACT_ID = re.compile(r"^[A-Z0-9-]{4,40}$")
@@ -96,10 +96,10 @@ def _text(value: Any, label: str, *, required: bool = True) -> str:
     return value.strip()
 
 
-def _integer(value: Any, label: str, *, minimum: int = 0) -> int:
+def _integer(value: object, label: str, *, minimum: int = 0) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
         raise ValueError(f"{label} must be an integer of at least {minimum}")
-    return cast(int, value)
+    return value
 
 
 def _number_or_none(value: Any, label: str) -> float | None:
