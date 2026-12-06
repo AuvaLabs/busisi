@@ -54,9 +54,16 @@ quarantined, and missing evidence is never presented as clearance.
 
 The allotment-release ledger at `/releases/` publishes 96 official FY2026 DBM
 department, attached-agency, subunit and Special Purpose Fund records as of
-30 September 2026. Current GAA and all-source controls reconcile exactly after
+31 October 2026. Current GAA and all-source controls reconcile exactly after
 converting the workbook's thousand-peso values to integer centavos. Allotment
 release remains separate from obligation, disbursement and payment evidence.
+
+The budget trail at `/budget-trail/` also exposes the FY2027 Senate committee
+watch state. The current release watches Committee Report No. 131 but publishes
+no reported project count or peso amount because the official report and full
+project schedules have not been saved and checked. When those files become
+available, the release requires page-level citations, exact centavo controls,
+and a complete row-to-total check before project changes appear.
 
 Reviewed project dossiers can include archived DPWH source images. The image
 builder archives both metadata views and original JPEG bytes, reconciles the

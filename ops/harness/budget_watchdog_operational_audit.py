@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import fcntl
 import json
 import sqlite3
@@ -20,6 +21,10 @@ from ops.harness.budget_watchdog_facility_monitor import (
     DEFAULT_OUTPUT as FACILITY_OUTPUT,
 )
 from ops.harness.budget_watchdog_facility_monitor import run_facility_monitor
+from ops.harness.budget_watchdog_poverty_monitor import (
+    DEFAULT_OUTPUT as POVERTY_OUTPUT,
+)
+from ops.harness.budget_watchdog_poverty_monitor import run_poverty_monitor
 from ops.harness.budget_watchdog_source_monitor import (
     DEFAULT_BASELINE,
     run_monitor,
@@ -68,9 +73,13 @@ def _parse_time(value: str | None) -> datetime | None:
     return parsed.astimezone(UTC)
 
 
-def _queue_facts(now: datetime) -> tuple[dict[str, Any], bool]:
+def _integrity_pragma(*, full_integrity: bool) -> str:
+    return "PRAGMA integrity_check" if full_integrity else "PRAGMA quick_check"
+
+
+def _queue_facts(now: datetime, *, full_integrity: bool = False) -> tuple[dict[str, Any], bool]:
     with sqlite3.connect(QUEUE) as database:
-        integrity = database.execute("PRAGMA integrity_check").fetchone()[0]
+        integrity = database.execute(_integrity_pragma(full_integrity=full_integrity)).fetchone()[0]
         statuses = dict(
             database.execute("SELECT status, COUNT(*) FROM image_tasks GROUP BY status").fetchall()
         )
@@ -90,6 +99,18 @@ def _queue_facts(now: datetime) -> tuple[dict[str, Any], bool]:
         "expired_leases": expired,
         "latest_update": latest,
     }, integrity == "ok"
+
+
+def _queue_facts_for_run(
+    now: datetime, *, pipeline_busy: bool, full_integrity: bool = False
+) -> tuple[dict[str, Any], bool]:
+    if pipeline_busy:
+        return {
+            "checked": False,
+            "reason": "deferred while project-image publication is in progress",
+        }, True
+    queue, queue_ok = _queue_facts(now, full_integrity=full_integrity)
+    return {"checked": True, **queue}, queue_ok
 
 
 def _release_facts() -> dict[str, Any]:
@@ -124,7 +145,9 @@ def _release_facts() -> dict[str, Any]:
     }
 
 
-def _timer_facts() -> tuple[dict[str, tuple[str, datetime | None]], list[dict[str, Any]]]:
+def _timer_facts() -> tuple[
+    dict[str, tuple[str, datetime | None]], frozenset[str], list[dict[str, Any]]
+]:
     listing = _run(
         [
             "systemctl",
@@ -140,6 +163,7 @@ def _timer_facts() -> tuple[dict[str, tuple[str, datetime | None]], list[dict[st
     rows = json.loads(listing["stdout"]) if listing["returncode"] == 0 else []
     by_name = {row["unit"]: row for row in rows}
     facts: dict[str, tuple[str, datetime | None]] = {}
+    running: set[str] = set()
     commands = [listing]
     for timer in TIMERS:
         state_result = _run(
@@ -147,6 +171,13 @@ def _timer_facts() -> tuple[dict[str, tuple[str, datetime | None]], list[dict[st
             cwd=ROOT,
         )
         commands.append(state_result)
+        service_result = _run(
+            ["systemctl", "--user", "is-active", timer.removesuffix(".timer") + ".service"],
+            cwd=ROOT,
+        )
+        commands.append(service_result)
+        if service_result["returncode"] == 0 and service_result["stdout"].strip() == "active":
+            running.add(timer)
         row = by_name.get(timer, {})
         epoch_microseconds = row.get("next")
         next_run = (
@@ -156,7 +187,7 @@ def _timer_facts() -> tuple[dict[str, tuple[str, datetime | None]], list[dict[st
         )
         state = state_result["stdout"].strip() if state_result["returncode"] == 0 else "unavailable"
         facts[timer] = (state, next_run)
-    return facts, commands
+    return facts, frozenset(running), commands
 
 
 def _write_report(now: datetime, report: dict[str, Any]) -> Path:
@@ -172,7 +203,7 @@ def _write_report(now: datetime, report: dict[str, Any]) -> Path:
     return path
 
 
-def _run_audit() -> int:
+def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
     now = datetime.now(UTC)
     source_report, source_code = run_monitor(DEFAULT_BASELINE, SOURCE_OUTPUT)
     source_sql, source_digest = build_source_status_sql(source_report)
@@ -204,6 +235,19 @@ def _run_audit() -> int:
         ],
         cwd=WORKER,
     )
+    poverty_report, poverty_code = run_poverty_monitor(POVERTY_OUTPUT)
+    poverty_publish = _run(
+        [
+            "npx",
+            "wrangler",
+            "d1",
+            "execute",
+            "busisi-publication",
+            "--remote",
+            f"--file={POVERTY_OUTPUT / 'public-status.sql'}",
+        ],
+        cwd=WORKER,
+    )
     senate = _run(
         [sys.executable, "ops/harness/budget_watchdog_senate_monitor.py"],
         cwd=ROOT,
@@ -214,21 +258,35 @@ def _run_audit() -> int:
         if senate_report_path.is_file()
         else None
     )
-    live = _run(["npm", "run", "verify:live"], cwd=WORKER)
+    live = (
+        {
+            "command": ["npm", "run", "verify:live"],
+            "returncode": None,
+            "stdout": "",
+            "stderr": "deferred while project-image publication is in progress",
+        }
+        if pipeline_busy
+        else _run(["npm", "run", "verify:live"], cwd=WORKER)
+    )
 
-    queue, queue_ok = _queue_facts(now)
+    queue, queue_ok = _queue_facts_for_run(
+        now, pipeline_busy=pipeline_busy, full_integrity=full_integrity
+    )
     release = _release_facts()
-    timers, timer_commands = _timer_facts()
+    timers, running_timers, timer_commands = _timer_facts()
     facts = OperationalFacts(
-        queue_total=queue["total"],
-        queue_statuses=queue["statuses"],
-        expired_leases=queue["expired_leases"],
-        latest_queue_update=_parse_time(queue["latest_update"]),
+        queue_total=queue.get("total", 0),
+        queue_statuses=queue.get("statuses", {}),
+        expired_leases=queue.get("expired_leases", 0),
+        latest_queue_update=_parse_time(queue.get("latest_update")),
         release_completed=release["completed_contracts"],
         publication_marker_exists=release["publication_marker_exists"],
         source_monitor_checked_at=_parse_time(source_report["checked_at"]),
         source_monitor_passed=source_report["passed"],
         timer_states=timers,
+        queue_checked=queue["checked"],
+        pipeline_busy=pipeline_busy,
+        running_timers=running_timers,
     )
     issues = list(audit_operational_facts(facts, now=now))
     if not queue_ok:
@@ -239,17 +297,25 @@ def _run_audit() -> int:
         issues.append("facility source monitor requires review")
     if facility_publish["returncode"] != 0:
         issues.append("facility source status publication failed")
+    if poverty_code != 0:
+        issues.append("poverty source monitor requires review")
+    if poverty_publish["returncode"] != 0:
+        issues.append("poverty source status publication failed")
     if senate["returncode"] == DRIFT_EXIT:
         issues.append("Senate catalogue drift requires review")
     elif senate["returncode"] != 0 or senate_report is None:
         issues.append("Senate catalogue monitor did not produce a usable report")
-    if live["returncode"] != 0:
+    if not pipeline_busy and live["returncode"] != 0:
         issues.append("live production verification failed")
 
     report = {
         "passed": not issues and source_code == 0,
         "checked_at": now.isoformat(),
         "issues": issues,
+        "pipeline": {
+            "busy": pipeline_busy,
+            "live_verification_deferred": pipeline_busy,
+        },
         "source_monitor": {
             "code": source_code,
             "status": source_report["status"],
@@ -262,6 +328,12 @@ def _run_audit() -> int:
             "release_state": facility_report["release_state"],
             "report_path": facility_report["report_path"],
             "status_sha256": facility_report["status_sha256"],
+        },
+        "poverty_monitor": {
+            "code": poverty_code,
+            "source_state": poverty_report["source_state"],
+            "publication_state": poverty_report["publication_state"],
+            "status_sha256": poverty_report["status_sha256"],
         },
         "senate_monitor": {
             "code": senate["returncode"],
@@ -278,12 +350,14 @@ def _run_audit() -> int:
             name: {
                 "state": state,
                 "next_run": next_run.isoformat() if next_run else None,
+                "service_running": name in running_timers,
             }
             for name, (state, next_run) in timers.items()
         },
         "commands": {
             "source_status_publication": publish,
             "facility_status_publication": facility_publish,
+            "poverty_status_publication": poverty_publish,
             "senate_catalogue_monitor": senate,
             "live_verification": live,
             "timers": timer_commands,
@@ -294,12 +368,22 @@ def _run_audit() -> int:
     return 0 if report["passed"] else 1
 
 
-def main() -> int:
+def main(*, full_integrity: bool = False) -> int:
     PIPELINE_LOCK.parent.mkdir(parents=True, exist_ok=True)
     with PIPELINE_LOCK.open("a+", encoding="utf-8") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        return _run_audit()
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return _run_audit(pipeline_busy=True, full_integrity=full_integrity)
+        return _run_audit(pipeline_busy=False, full_integrity=full_integrity)
+
+
+def arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--full-integrity", action="store_true")
+    return parser.parse_args()
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    options = arguments()
+    raise SystemExit(main(full_integrity=options.full_integrity))

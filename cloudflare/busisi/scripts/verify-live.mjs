@@ -1,6 +1,7 @@
 import { Resolver } from 'node:dns/promises';
 
 import { INDEX_NOW_KEY, SITE } from '../src/prelaunch-config.js';
+import { hasSafeFacilityRegistryState } from './verify-live-contract.mjs';
 
 const publicOrigin = SITE.origin;
 const requestOrigin = process.env.BUSISI_ORIGIN ?? publicOrigin;
@@ -32,6 +33,11 @@ const expectedConcentrationResearch = Object.freeze({
   package_sha256: 'b2a09440ee641fd5f6693401e7f18ed0392b83451e0afd94361a8dc5d6f979ed',
   story_id: 'fy2027-change-concentration-2026',
 });
+const expectedHealthFacilityResearch = Object.freeze({
+  version: 1,
+  package_sha256: 'e838364fcbb18436975f4de0c30379bd2a702abe7b13f6052fa645633a90ea9f',
+  story_id: 'fy2027-health-facility-changes-2026',
+});
 const expectedChanges = Object.freeze({
   record_count: 20_431,
   quarantine_count: 426,
@@ -40,32 +46,32 @@ const expectedChanges = Object.freeze({
 });
 const expectedReleases = Object.freeze({
   fiscal_year: 2026,
-  as_of_date: '2026-09-30',
+  as_of_date: '2026-10-31',
   record_count: 96,
   department_count: 36,
   attached_agency_count: 47,
   special_purpose_fund_count: 13,
   current_gaa_adjusted_centavos: 439_104_496_900_000,
-  current_gaa_releases_centavos: 407_222_774_000_000,
-  current_gaa_balance_centavos: 31_881_722_900_000,
+  current_gaa_releases_centavos: 413_665_204_900_000,
+  current_gaa_balance_centavos: 25_439_292_000_000,
   total_program_centavos: 679_316_200_000_000,
-  total_releases_centavos: 653_295_146_600_000,
-  total_balance_centavos: 26_021_053_400_000,
-  source_sha256: '05a902418e0a78339b82d71def04447eab44897b752d001343121bcbe6226aae',
+  total_releases_centavos: 670_588_951_600_000,
+  total_balance_centavos: 8_727_248_400_000,
+  source_sha256: 'b051d737ce26f18fd138bb48c086b882a1e762688b0ae4efcf6a04bbae0054e6',
 });
 const expectedBudgetCycle = Object.freeze({
   fiscal_year: '2027',
-  document_count: '5',
+  document_count: '6',
   verified_document_count: '2',
-  discovered_document_count: '3',
-  catalog_sha256: '7fb461156cba8bd04b48315b298fb2b908506b6a2bb6e3df656d179ad59608ff',
+  discovered_document_count: '4',
+  catalog_sha256: '3da4995ce479d17d88f35c8759aa3479cf632b361bb707e543204c46d33008d0',
 });
 const expectedCoa = Object.freeze({
-  report_count: '4',
-  archived_reports: '0',
+  report_count: '5',
+  archived_reports: '5',
   checked_projects: '6',
   project_matches: '0',
-  catalog_sha256: '4c6cbc56a5226dff8499f097bf8c800c1b952ed51198cce4842b724b2498d4ba',
+  catalog_sha256: 'd01dda4f28044ff6c48ad68b3a0a02deba1f5732f449a78d7cbbb391bd0ed07c',
 });
 const expectedProcurement = Object.freeze({
   source_count: '3',
@@ -142,6 +148,13 @@ const expectedIntegritySignals = Object.freeze({
   reused_coordinate: 1_230,
   same_site_repeat_family: 4,
   status_progress_conflict: 5_744,
+});
+const expectedProjectTypes = Object.freeze({
+  source_records: 56_887,
+  classified_records: 56_372,
+  unclassified_records: 515,
+  classification_tags: 205_101,
+  rule_version: 1,
 });
 const expectedAccountability = Object.freeze({
   checked_on: '2026-11-04',
@@ -285,6 +298,13 @@ const verifyPages = async () => {
   expectIncludes(csp, "script-src 'self' https://static.cloudflareinsights.com", 'home CSP');
   expectIncludes(home.headers.get('strict-transport-security') ?? '', 'max-age=', 'home HSTS');
 
+  const projects = await request('/projects/');
+  expectStatus(projects, 200, '/projects/');
+  const projectsText = await projects.text();
+  expectIncludes(projectsText, 'Explore public works by what is being built', 'project type heading');
+  expectIncludes(projectsText, '/assets/projects-v1.js?v=1', 'project type client');
+  expectIncludes(projectsText, 'They do not judge the project', 'project type boundary');
+
   const methodology = await request('/methodology/');
   expectStatus(methodology, 200, '/methodology/');
   const methodologyText = await methodology.text();
@@ -350,6 +370,13 @@ const verifyPages = async () => {
   expectIncludes(placesText, '/assets/places-v1.js?v=1', 'place directory client');
   expectIncludes(placesText, 'Source label only', 'place directory boundary');
 
+  const needs = await request('/needs/');
+  expectStatus(needs, 200, '/needs/');
+  const needsText = await needs.text();
+  expectIncludes(needsText, 'What do communities need?', 'community needs heading');
+  expectIncludes(needsText, 'Poverty estimates are not published yet', 'poverty source boundary');
+  expectIncludes(needsText, 'Next automatic check', 'poverty retry status');
+
   const sources = await request('/sources/');
   expectStatus(sources, 200, '/sources/');
   const sourcesText = await sources.text();
@@ -405,7 +432,7 @@ const verifyPages = async () => {
   const releases = await request('/releases/');
   expectStatus(releases, 200, '/releases/');
   const releasesText = await releases.text();
-  expectIncludes(releasesText, 'See how much budget authority DBM had released by September', 'releases heading');
+  expectIncludes(releasesText, 'See how much budget authority DBM had released by October', 'releases heading');
   expectIncludes(releasesText, '/assets/releases-v1.js', 'releases client');
   expectIncludes(releasesText, 'Allotment release is not payment', 'releases boundary');
   expectIncludes(releasesText, expectedReleases.source_sha256, 'releases fingerprint');
@@ -416,6 +443,15 @@ const verifyPages = async () => {
   expectIncludes(budgetTrailText, 'Follow the FY2027 budget through each published stage', 'budget trail heading');
   expectIncludes(budgetTrailText, '/assets/budget-cycle-v1.js', 'budget trail client');
   expectIncludes(budgetTrailText, 'Publisher is not stage', 'budget trail evidence boundary');
+  expectIncludes(budgetTrailText, 'Committee Report No. 131', 'Senate committee watch');
+
+  const senateCommittee = await request('/api/v1/senate-committee');
+  expectStatus(senateCommittee, 200, '/api/v1/senate-committee');
+  const senateCommitteeBody = await senateCommittee.json();
+  if (senateCommitteeBody.data?.release?.state === 'awaiting_official_document'
+      && senateCommitteeBody.data.release.total_change_centavos !== null) {
+    throw new Error('Senate committee watch must keep unavailable money null');
+  }
 
   const audit = await request('/audit/');
   expectStatus(audit, 200, '/audit/');
@@ -456,7 +492,7 @@ const verifyPages = async () => {
   expectIncludes(publicServicesText, '/assets/public-services-v1.js', 'public services client');
   expectIncludes(publicServicesText, 'These are records, not separate buildings', 'public services counting boundary');
   expectIncludes(publicServicesText, 'Separate known facilities from possible groups', 'public services identity boundary');
-  if (!/(?:Official school list is currently blocked|The school list passed, but links still need review|The school-link review did not pass|The checked school links are ready to publish|The checked school links are published)/.test(publicServicesText)) {
+  if (!hasSafeFacilityRegistryState(publicServicesText)) {
     fail('facility registry source status: safe reader state is missing');
   }
   expectIncludes(publicServicesText, 'Things that need checking', 'public services flag boundary');
@@ -510,10 +546,22 @@ const verifyPages = async () => {
     'concentration research version',
   );
 
+  const healthFacilityResearch = await request('/research/fy2027-health-facility-changes/');
+  expectStatus(healthFacilityResearch, 200, '/research/fy2027-health-facility-changes/');
+  const healthFacilityResearchText = await healthFacilityResearch.text();
+  expectIncludes(healthFacilityResearchText, '746', 'health-facility research row control');
+  expectIncludes(healthFacilityResearchText, '₱4.45 billion lower', 'health-facility difference');
+  expectIncludes(healthFacilityResearchText, 'not the final budget', 'health-facility boundary');
+  expectIncludes(
+    healthFacilityResearchText,
+    '/data/research/fy2027-health-facility-changes/v1/',
+    'health-facility research version',
+  );
+
   const researchHistory = await request('/research/releases/');
   expectStatus(researchHistory, 200, '/research/releases/');
   const researchHistoryText = await researchHistory.text();
-  expectIncludes(researchHistoryText, '8 published packages', 'research release history');
+  expectIncludes(researchHistoryText, '9 published packages', 'research release history');
   expectIncludes(researchHistoryText, 'No corrections have been filed', 'research corrections state');
 
   const robots = await request('/robots.txt');
@@ -523,11 +571,12 @@ const verifyPages = async () => {
   expectIncludes(robotsText, 'Allow: /api/v1/questions', 'robots question API');
   expectIncludes(robotsText, 'Allow: /api/v1/public-services', 'robots public services API');
   expectIncludes(robotsText, 'Allow: /api/v1/facility-registry-status', 'robots facility status API');
+  expectIncludes(robotsText, 'Allow: /api/v1/poverty-status', 'robots poverty status API');
 
   const sitemap = await request('/sitemap.xml');
   expectStatus(sitemap, 200, '/sitemap.xml');
   const sitemapText = await sitemap.text();
-  for (const path of ['/sulit/', '/releases/', '/contracts/', '/contractors/', '/places/', '/sources/', '/watch/', '/explore/', '/changes/', '/budget-trail/', '/audit/', '/procurement/', '/signals/', '/integrity/', '/accountability/', '/coverage/', '/questions/', '/public-services/', '/research/multipurpose-buildings/evidence/', '/research/fy2027-nep-house-changes/', '/research/fy2027-change-concentration/', '/research/releases/', '/methodology/', '/projects/corazon-2024-phase-1/']) {
+  for (const path of ['/projects/', '/sulit/', '/releases/', '/contracts/', '/contractors/', '/places/', '/needs/', '/sources/', '/watch/', '/explore/', '/changes/', '/budget-trail/', '/audit/', '/procurement/', '/signals/', '/integrity/', '/accountability/', '/coverage/', '/questions/', '/public-services/', '/research/multipurpose-buildings/evidence/', '/research/fy2027-nep-house-changes/', '/research/fy2027-change-concentration/', '/research/fy2027-health-facility-changes/', '/research/releases/', '/methodology/', '/projects/corazon-2024-phase-1/']) {
     expectIncludes(sitemapText, `<loc>${publicOrigin}${path}</loc>`, `sitemap ${path}`);
   }
   if (sitemapText.includes('corazon-2026-completion')) fail('sitemap: quarantined dossier is indexed');
@@ -543,6 +592,8 @@ const verifyPages = async () => {
   expectIncludes(llmsText, 'Public services inventory', 'llms public services desk');
   expectIncludes(llmsText, '/api/v1/public-services', 'llms public services API');
   expectIncludes(llmsText, '/api/v1/facility-registry-status', 'llms facility status API');
+  expectIncludes(llmsText, '/api/v1/poverty-status', 'llms poverty status API');
+  expectIncludes(llmsText, '/api/v1/project-types', 'llms project type API');
   expectIncludes(
     llmsText,
     '/data/research/multipurpose-buildings/v6/editorial-package.json',
@@ -560,6 +611,11 @@ const verifyPages = async () => {
   );
   expectIncludes(
     llmsText,
+    '/data/research/fy2027-health-facility-changes/v1/editorial-package.json',
+    'llms health-facility editorial package',
+  );
+  expectIncludes(
+    llmsText,
     '/data/research/release-history.json',
     'llms research release history',
   );
@@ -568,7 +624,7 @@ const verifyPages = async () => {
   expectStatus(indexNow, 200, 'IndexNow key');
   expectIncludes(await indexNow.text(), indexNowKey, 'IndexNow key');
 
-  return ['/', '/sulit/', '/releases/', '/contracts/', '/contractors/', '/places/', '/sources/', '/watch/', '/explore/', '/changes/', '/budget-trail/', '/audit/', '/procurement/', '/signals/', '/integrity/', '/accountability/', '/coverage/', '/questions/', '/public-services/', '/research/fy2027-nep-house-changes/', '/research/fy2027-change-concentration/', '/research/releases/', '/methodology/', '/robots.txt', '/sitemap.xml', '/llms.txt', 'IndexNow key'];
+  return ['/', '/projects/', '/sulit/', '/releases/', '/contracts/', '/contractors/', '/places/', '/needs/', '/sources/', '/watch/', '/explore/', '/changes/', '/budget-trail/', '/audit/', '/procurement/', '/signals/', '/integrity/', '/accountability/', '/coverage/', '/questions/', '/public-services/', '/research/fy2027-nep-house-changes/', '/research/fy2027-change-concentration/', '/research/fy2027-health-facility-changes/', '/research/releases/', '/methodology/', '/robots.txt', '/sitemap.xml', '/llms.txt', 'IndexNow key'];
 };
 
 const verifyDesign = async () => {
@@ -576,10 +632,11 @@ const verifyDesign = async () => {
   expectStatus(home, 200, '/');
   const html = await home.text();
   for (const value of [
-    '/assets/site-visual-v20.css',
+    '/assets/site-visual-v21.css',
     '/assets/busisi-mark-v3.svg',
     '/assets/busisi-social-v2.png',
-    '/assets/busisi-evidence-banner-v2.webp',
+    '/assets/busisi-civic-evidence-hero-v1.webp',
+    '/assets/navigation-v1.js',
     '/assets/busisi-icons-v1.svg#delivery',
     'class="home-ledger"',
     'Current FY2027 budget evidence',
@@ -589,13 +646,14 @@ const verifyDesign = async () => {
     fail('home design: retired branding or illustration is public');
   }
 
-  const css = await request('/assets/site-visual-v20.css');
+  const css = await request('/assets/site-visual-v21.css');
   expectStatus(css, 200, 'design CSS');
   expectContentType(css, 'text/css', 'design CSS');
   const cssText = await css.text();
   for (const value of [
-    'Source Sans 3', '--paper:#fff', '--ink:#15191d', '--accent:#17415f',
-    '--review:#8a4600', '--signal-red:#982b25', '--verified:#1f6547', '.home-ledger',
+    'Source Sans 3', '--paper:#fff', '--ink:#111820', '--accent:#0b4f9f',
+    '--review:#9a5700', '--signal-red:#a32824', '--verified:#096547', '.home-ledger',
+    '.home-hero-art', '.home-visual', '.nav-toggle',
     '.explorer-shell', '.review-shell', '.integrity-shell', '.contractor-shell',
     '.lifecycle-grid', '.lifecycle-item', '.contract-explorer', '.contract-card',
     '.release-shell', '.release-card', '.questions-hero', '.question-grid',
@@ -624,13 +682,13 @@ const verifyDesign = async () => {
   if (socialCardBytes.length > 250_000) fail('social card: exceeds the 250 KB performance budget');
   expectBytes(socialCardBytes.subarray(1, 4), 'PNG', 'social card');
 
-  const banner = await request('/assets/busisi-evidence-banner-v2.webp');
-  expectStatus(banner, 200, 'editorial banner');
-  expectContentType(banner, 'image/webp', 'editorial banner');
+  const banner = await request('/assets/busisi-civic-evidence-hero-v1.webp');
+  expectStatus(banner, 200, 'editorial hero');
+  expectContentType(banner, 'image/webp', 'editorial hero');
   const bannerBytes = Buffer.from(await banner.arrayBuffer());
-  if (bannerBytes.length > 200_000) fail('editorial banner: exceeds the 200 KB performance budget');
-  expectBytes(bannerBytes.subarray(0, 4), 'RIFF', 'editorial banner');
-  expectBytes(bannerBytes.subarray(8, 12), 'WEBP', 'editorial banner');
+  if (bannerBytes.length > 250_000) fail('editorial hero: exceeds the 250 KB performance budget');
+  expectBytes(bannerBytes.subarray(0, 4), 'RIFF', 'editorial hero');
+  expectBytes(bannerBytes.subarray(8, 12), 'WEBP', 'editorial hero');
 
   const budgetBanner = await request('/assets/busisi-budget-evidence-banner-v2.webp');
   expectStatus(budgetBanner, 200, 'budget evidence banner');
@@ -662,8 +720,9 @@ const verifyData = async () => {
   const catalogue = await readJson('/api/v1');
   if (catalogue.name !== 'Busisi public evidence API'
     || catalogue.read_only !== true
-    || !catalogue.endpoints?.some((item) => item.path === '/api/v1/places')) {
-    fail('public API catalogue: identity or place endpoint is missing');
+    || !catalogue.endpoints?.some((item) => item.path === '/api/v1/places')
+    || !catalogue.endpoints?.some((item) => item.path === '/api/v1/project-types')) {
+    fail('public API catalogue: identity, place, or project type endpoint is missing');
   }
   const placeDirectory = await readJson('/api/v1/places?level=region&limit=5');
   if (placeDirectory.meta?.review_scope !== 'recorded_dpwh_place_labels'
@@ -671,6 +730,27 @@ const verifyData = async () => {
     || !placeDirectory.data.length) {
     fail('place directory: no bounded region aggregation was published');
   }
+  const projectTypeSummary = (await readJson('/api/v1/project-types/summary')).data;
+  for (const [key, expected] of Object.entries(expectedProjectTypes)) {
+    if (projectTypeSummary.coverage?.[key] !== expected) {
+      fail(`project type summary: ${key} expected ${expected}`);
+    }
+  }
+  if (!projectTypeSummary.dimensions?.project_type?.some(({ tag, project_count: count }) => (
+    tag === 'multipurpose_building' && count === 12_609
+  ))) {
+    fail('project type summary: multipurpose-building control is missing');
+  }
+  const projectTypes = await readJson('/api/v1/project-types?type=road&limit=1');
+  if (projectTypes.meta?.review_scope !== 'rule_classified_dpwh_project_records'
+    || projectTypes.data?.length !== 1
+    || !projectTypes.data[0].classifications?.some(({ tag }) => tag === 'road')
+    || !projectTypes.data[0].reader_url?.startsWith('/contracts/')) {
+    fail('project type query: road result or drill-down link is missing');
+  }
+  const projectRecord = await request(projectTypes.data[0].reader_url);
+  expectStatus(projectRecord, 200, projectTypes.data[0].reader_url);
+  expectIncludes(await projectRecord.text(), 'Project type and purpose', 'project classification drill-down');
   const alerts = await readJson('/api/v1/alerts');
   if (alerts.meta?.review_scope !== 'bounded_public_evidence_updates'
     || alerts.meta?.rss !== '/feeds/updates.xml'
@@ -758,11 +838,30 @@ const verifyData = async () => {
     || concentrationManifest.package_sha256 !== expectedConcentrationResearch.package_sha256) {
     fail('concentration research release: story, package, or static manifest is inconsistent');
   }
+  const healthResearchEntry = researchCatalogue.data?.find(({ story_id: id }) => (
+    id === expectedHealthFacilityResearch.story_id
+  ));
+  if (healthResearchEntry?.version !== expectedHealthFacilityResearch.version
+    || healthResearchEntry?.package_sha256 !== expectedHealthFacilityResearch.package_sha256
+    || !healthResearchEntry?.editorial_package_url?.endsWith('/v1/editorial-package.json')) {
+    fail('health-facility research catalogue: current package identity is missing');
+  }
+  const healthRelease = await readJson('/api/v1/research/fy2027-health-facility-changes');
+  const healthManifest = await readJson(
+    '/data/research/fy2027-health-facility-changes/v1/manifest.json',
+  );
+  if (healthRelease.data?.manifest?.package_sha256
+      !== expectedHealthFacilityResearch.package_sha256
+    || healthRelease.data?.story?.editorial_format !== 'question-led-v1'
+    || healthRelease.data?.chart_data?.totals?.records !== 746
+    || healthManifest.package_sha256 !== expectedHealthFacilityResearch.package_sha256) {
+    fail('health-facility research release: story, controls, or manifest is inconsistent');
+  }
   const researchHistory = await readJson('/api/v1/research/history');
   const staticResearchHistory = await readJson('/data/research/release-history.json');
   for (const [key, expected] of Object.entries({
-    release_count: 8,
-    story_count: 3,
+    release_count: 9,
+    story_count: 4,
     correction_count: 0,
   })) {
     if (researchHistory.data?.[key] !== expected || staticResearchHistory[key] !== expected) {
@@ -866,6 +965,19 @@ const verifyData = async () => {
     || releaseRows.data[0]?.balance_centavos !== 226_960_100_000
     || releaseRows.data[0]?.source_reader_url !== '/releases/#source') {
     fail('allotment releases: DPWH row or evidence boundary does not reconcile');
+  }
+
+  const povertyStatus = (await readJson('/api/v1/poverty-status')).data;
+  const povertyBlocked = povertyStatus?.source_state === 'blocked'
+    && povertyStatus.publication_state === 'not_published'
+    && povertyStatus.http_status === 403
+    && povertyStatus.validated_records === 0;
+  const povertyValidated = povertyStatus?.source_state === 'validated'
+    && ['ready_for_review', 'published'].includes(povertyStatus.publication_state)
+    && povertyStatus.source_sha256
+    && povertyStatus.validated_records === 1_611;
+  if (povertyStatus?.expected_records !== 1_611 || (!povertyBlocked && !povertyValidated)) {
+    fail('poverty source: checked status or record controls do not reconcile');
   }
 
   const publicServices = (await readJson('/api/v1/public-services-summary')).data;
@@ -990,7 +1102,7 @@ const verifyData = async () => {
     if (!unavailableStages.includes(stage)) fail(`budget cycle: ${stage} should be unavailable`);
   }
   const cycleDocuments = await readJson('/api/v1/budget-cycle/documents');
-  if (cycleDocuments.meta.total !== 5
+  if (cycleDocuments.meta.total !== 6
     || cycleDocuments.meta.review_scope !== 'source_separated_budget_cycle_catalogue') {
     fail('budget cycle documents: count or review scope mismatch');
   }
@@ -1005,15 +1117,19 @@ const verifyData = async () => {
     fail('COA summary: coverage status or catalogue count mismatch');
   }
   const coaReports = await readJson('/api/v1/coa-reports');
-  if (coaReports.meta.total !== 4
+  if (coaReports.meta.total !== 5
     || coaReports.meta.review_scope !== 'official_coa_report_catalogue'
-    || !coaReports.data.every((report) => report.acquisition_status === 'discovered')) {
+    || !coaReports.data.every((report) => report.acquisition_status === 'verified_archived')) {
     fail('COA reports: count, scope or acquisition boundary mismatch');
   }
   await verifyHtmlRecord(
-    '/audit/reports/coa-oda-consolidated-2024/',
-    'Source copy not saved',
+    '/audit/reports/coa-oda-consolidated-2025/',
+    'Open Busisi saved copy',
   );
+  const coaFile = await request('/audit/reports/coa-oda-consolidated-2025/source.pdf');
+  expectStatus(coaFile, 200, 'COA saved report');
+  expectContentType(coaFile, 'application/pdf', 'COA saved report');
+  expectBytes(Buffer.from(await coaFile.arrayBuffer()).subarray(0, 4), '%PDF', 'COA saved report');
   const procurementSummary = (await readJson('/api/v1/procurement-summary')).data;
   for (const [key, expected] of Object.entries(expectedProcurement)) {
     if (procurementSummary.metadata[key] !== expected) {

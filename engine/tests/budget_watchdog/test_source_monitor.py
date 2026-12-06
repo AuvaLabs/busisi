@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -11,19 +12,22 @@ from engine.budget_watchdog.source_monitor import (
     parse_hgab_overview,
     parse_huggingface_metadata,
     review_pcab_transition,
+    validate_pcab_baseline_review,
 )
 
 
 def test_parses_hgab_overview_identity() -> None:
-    payload = json.dumps({
-        "meta": {
-            "dataset": "hgab",
-            "fiscal_year": 2027,
-            "source_commit": "a" * 40,
-            "built_at": "2026-10-26T08:46:14.383Z",
-        },
-        "data": {"datasets": [{"key": "dpwh"}, {"key": "fmr"}]},
-    }).encode()
+    payload = json.dumps(
+        {
+            "meta": {
+                "dataset": "hgab",
+                "fiscal_year": 2027,
+                "source_commit": "a" * 40,
+                "built_at": "2026-10-26T08:46:14.383Z",
+            },
+            "data": {"datasets": [{"key": "dpwh"}, {"key": "fmr"}]},
+        }
+    ).encode()
 
     assert parse_hgab_overview(payload) == {
         "source_commit": "a" * 40,
@@ -34,15 +38,17 @@ def test_parses_hgab_overview_identity() -> None:
 
 def test_rejects_hgab_overview_with_wrong_year_or_invalid_commit() -> None:
     for year, commit in ((2026, "a" * 40), (2027, "bad")):
-        payload = json.dumps({
-            "meta": {
-                "dataset": "hgab",
-                "fiscal_year": year,
-                "source_commit": commit,
-                "built_at": "2026-10-26T08:46:14.383Z",
-            },
-            "data": {"datasets": [{"key": "dpwh"}]},
-        }).encode()
+        payload = json.dumps(
+            {
+                "meta": {
+                    "dataset": "hgab",
+                    "fiscal_year": year,
+                    "source_commit": commit,
+                    "built_at": "2026-10-26T08:46:14.383Z",
+                },
+                "data": {"datasets": [{"key": "dpwh"}]},
+            }
+        ).encode()
         with pytest.raises(SourceMonitorError):
             parse_hgab_overview(payload)
 
@@ -86,23 +92,29 @@ def test_rejects_malformed_hgab_overview_boundaries(value: dict) -> None:
 
 
 def _pcab_document(rows: list[list[str]]) -> bytes:
-    return json.dumps({
-        "page": 1,
-        "total": 1,
-        "records": len(rows),
-        "rows": [{"id": row[0], "cell": row} for row in rows],
-    }).encode()
+    return json.dumps(
+        {
+            "page": 1,
+            "total": 1,
+            "records": len(rows),
+            "rows": [{"id": row[0], "cell": row} for row in rows],
+        }
+    ).encode()
 
 
 def test_reviews_pcab_expiry_churn_without_hiding_changed_active_rows() -> None:
-    reviewed = _pcab_document([
-        ["1", "EXPIRED BUILDER", "100", "AMO", "D", "2026-11-04", "1"],
-        ["2", "ACTIVE BUILDER", "200", "AMO", "A", "2027-01-01", "1"],
-    ])
-    observed = _pcab_document([
-        ["2", "ACTIVE BUILDER", "200", "AMO", "A", "2027-01-01", "1"],
-        ["3", "NEW BUILDER", "300", "AMO", "B", "2028-01-01", "1"],
-    ])
+    reviewed = _pcab_document(
+        [
+            ["1", "EXPIRED BUILDER", "100", "AMO", "D", "2026-11-04", "1"],
+            ["2", "ACTIVE BUILDER", "200", "AMO", "A", "2027-01-01", "1"],
+        ]
+    )
+    observed = _pcab_document(
+        [
+            ["2", "ACTIVE BUILDER", "200", "AMO", "A", "2027-01-01", "1"],
+            ["3", "NEW BUILDER", "300", "AMO", "B", "2028-01-01", "1"],
+        ]
+    )
 
     result = review_pcab_transition(
         reviewed,
@@ -123,13 +135,17 @@ def test_reviews_pcab_expiry_churn_without_hiding_changed_active_rows() -> None:
 
 
 def test_rejects_pcab_transition_with_active_removal_or_changed_row() -> None:
-    reviewed = _pcab_document([
-        ["1", "ACTIVE BUILDER", "100", "AMO", "D", "2027-01-01", "1"],
-        ["2", "STABLE BUILDER", "200", "AMO", "A", "2027-01-01", "1"],
-    ])
-    observed = _pcab_document([
-        ["2", "RENAMED BUILDER", "200", "AMO", "A", "2027-01-01", "1"],
-    ])
+    reviewed = _pcab_document(
+        [
+            ["1", "ACTIVE BUILDER", "100", "AMO", "D", "2027-01-01", "1"],
+            ["2", "STABLE BUILDER", "200", "AMO", "A", "2027-01-01", "1"],
+        ]
+    )
+    observed = _pcab_document(
+        [
+            ["2", "RENAMED BUILDER", "200", "AMO", "A", "2027-01-01", "1"],
+        ]
+    )
 
     result = review_pcab_transition(
         reviewed,
@@ -143,6 +159,225 @@ def test_rejects_pcab_transition_with_active_removal_or_changed_row() -> None:
     assert result["removed_active_records"] == 1
     assert result["changed_retained_records"] == 1
     assert result["recommended_floor"] is None
+
+
+def test_validates_reviewed_pcab_baseline_arithmetic() -> None:
+    baseline = {
+        "minimum_records": 18576,
+        "required_detail_records": [{"record_id": str(value)} for value in range(12)],
+        "reviewed_transition": {
+            "active_detail_records": 12,
+            "added_records": 28,
+            "changed_retained_records": 0,
+            "observed_on": "2026-11-16",
+            "observed_records": 18604,
+            "observed_sha256": "a" * 64,
+            "removed_active_records": 0,
+            "removed_expired_records": 81,
+            "reviewed_records": 18657,
+            "reviewed_sha256": "b" * 64,
+        },
+    }
+
+    validate_pcab_baseline_review(baseline)
+
+
+def test_validates_reviewed_pcab_active_omissions_and_changed_records() -> None:
+    baseline = {
+        "minimum_records": 18426,
+        "required_detail_records": [
+            {"record_id": "112411"},
+            {"record_id": "130166"},
+        ],
+        "reviewed_transition": {
+            "active_detail_records": 2,
+            "added_records": 138,
+            "changed_retained_records": 1,
+            "observed_on": "2026-11-21",
+            "observed_records": 18564,
+            "observed_sha256": "a" * 64,
+            "removed_active_records": 1,
+            "removed_expired_records": 177,
+            "reviewed_records": 18604,
+            "reviewed_sha256": "b" * 64,
+            "verified_active_omission_ids": ["112411"],
+            "verified_changed_ids": ["130166"],
+        },
+    }
+
+    validate_pcab_baseline_review(baseline)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("verified_active_omission_ids", []),
+        ("verified_active_omission_ids", ["999999"]),
+        ("verified_changed_ids", []),
+        ("verified_changed_ids", ["999999"]),
+    ],
+)
+def test_rejects_unverified_pcab_active_or_changed_rows(field: str, value: list[str]) -> None:
+    transition = {
+        "active_detail_records": 2,
+        "added_records": 138,
+        "changed_retained_records": 1,
+        "observed_on": "2026-11-21",
+        "observed_records": 18564,
+        "observed_sha256": "a" * 64,
+        "removed_active_records": 1,
+        "removed_expired_records": 177,
+        "reviewed_records": 18604,
+        "reviewed_sha256": "b" * 64,
+        "verified_active_omission_ids": ["112411"],
+        "verified_changed_ids": ["130166"],
+    }
+    transition[field] = value
+    baseline = {
+        "minimum_records": 18426,
+        "required_detail_records": [
+            {"record_id": "112411"},
+            {"record_id": "130166"},
+        ],
+        "reviewed_transition": transition,
+    }
+
+    with pytest.raises(SourceMonitorError, match="PCAB baseline review"):
+        validate_pcab_baseline_review(baseline)
+
+
+@pytest.mark.parametrize(
+    ("details", "active_ids", "changed_ids"),
+    [
+        ([{"record_id": "112411"}, {"record_id": "112411"}], ["112411"], ["112411"]),
+        ([{"record_id": "not-a-number"}, {"record_id": "130166"}], ["not-a-number"], ["130166"]),
+        ([{"record_id": "112411"}, {"record_id": "130166"}], ["112411"], ["112411"]),
+        ([{"record_id": "112411"}, {"record_id": "130166"}], ["112411"], ["13x166"]),
+        ([{"record_id": "112411"}, {"record_id": "130166"}], ["112411"], "130166"),
+    ],
+)
+def test_rejects_invalid_pcab_review_identity_sets(
+    details: list[object],
+    active_ids: list[str],
+    changed_ids: object,
+) -> None:
+    baseline = {
+        "minimum_records": 18426,
+        "required_detail_records": details,
+        "reviewed_transition": {
+            "active_detail_records": 2,
+            "added_records": 138,
+            "changed_retained_records": 1,
+            "observed_on": "2026-11-21",
+            "observed_records": 18564,
+            "observed_sha256": "a" * 64,
+            "removed_active_records": 1,
+            "removed_expired_records": 177,
+            "reviewed_records": 18604,
+            "reviewed_sha256": "b" * 64,
+            "verified_active_omission_ids": active_ids,
+            "verified_changed_ids": changed_ids,
+        },
+    }
+
+    with pytest.raises(SourceMonitorError, match="PCAB baseline review"):
+        validate_pcab_baseline_review(baseline)
+
+
+@pytest.mark.parametrize(
+    ("target", "field", "value"),
+    [
+        ("transition", "active_detail_records", True),
+        ("transition", "active_detail_records", 1),
+        ("transition", "observed_sha256", "not-a-hash"),
+        ("transition", "observed_on", 20261121),
+        ("transition", "observed_on", "21 November 2026"),
+        ("baseline", "required_detail_records", [None, {"record_id": "130166"}]),
+    ],
+)
+def test_rejects_malformed_pcab_review_metadata(target: str, field: str, value: object) -> None:
+    transition: dict[str, object] = {
+        "active_detail_records": 2,
+        "added_records": 138,
+        "changed_retained_records": 1,
+        "observed_on": "2026-11-21",
+        "observed_records": 18564,
+        "observed_sha256": "a" * 64,
+        "removed_active_records": 1,
+        "removed_expired_records": 177,
+        "reviewed_records": 18604,
+        "reviewed_sha256": "b" * 64,
+        "verified_active_omission_ids": ["112411"],
+        "verified_changed_ids": ["130166"],
+    }
+    baseline: dict[str, object] = {
+        "minimum_records": 18426,
+        "required_detail_records": [
+            {"record_id": "112411"},
+            {"record_id": "130166"},
+        ],
+        "reviewed_transition": transition,
+    }
+    destination = transition if target == "transition" else baseline
+    destination[field] = value
+
+    with pytest.raises(SourceMonitorError, match="PCAB baseline review"):
+        validate_pcab_baseline_review(baseline)
+
+
+def test_rejects_duplicate_verified_pcab_review_ids() -> None:
+    baseline = {
+        "minimum_records": 18425,
+        "required_detail_records": [
+            {"record_id": "112411"},
+            {"record_id": "130166"},
+        ],
+        "reviewed_transition": {
+            "active_detail_records": 2,
+            "added_records": 138,
+            "changed_retained_records": 0,
+            "observed_on": "2026-11-21",
+            "observed_records": 18563,
+            "observed_sha256": "a" * 64,
+            "removed_active_records": 2,
+            "removed_expired_records": 177,
+            "reviewed_records": 18604,
+            "reviewed_sha256": "b" * 64,
+            "verified_active_omission_ids": ["112411", "112411"],
+            "verified_changed_ids": [],
+        },
+    }
+
+    with pytest.raises(SourceMonitorError, match="PCAB baseline review"):
+        validate_pcab_baseline_review(baseline)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("minimum_records", 18577), ("observed_records", 18605)],
+)
+def test_rejects_inconsistent_reviewed_pcab_baseline(field: str, value: int) -> None:
+    baseline = {
+        "minimum_records": 18576,
+        "required_detail_records": [{"record_id": str(value)} for value in range(12)],
+        "reviewed_transition": {
+            "active_detail_records": 12,
+            "added_records": 28,
+            "changed_retained_records": 0,
+            "observed_on": "2026-11-16",
+            "observed_records": 18604,
+            "observed_sha256": "a" * 64,
+            "removed_active_records": 0,
+            "removed_expired_records": 81,
+            "reviewed_records": 18657,
+            "reviewed_sha256": "b" * 64,
+        },
+    }
+    target = baseline if field == "minimum_records" else baseline["reviewed_transition"]
+    target[field] = value
+
+    with pytest.raises(SourceMonitorError, match="PCAB baseline review"):
+        validate_pcab_baseline_review(baseline)
 
 
 def test_monitors_reviewed_pcab_detail_only_records() -> None:
@@ -300,6 +535,19 @@ def test_extracts_only_normalized_2026_dbm_release_entries() -> None:
     )
 
 
+def test_tracked_dbm_baseline_includes_the_checked_october_release() -> None:
+    baseline_path = (
+        Path(__file__).resolve().parents[3]
+        / "ops/harness/fixtures/source_monitor_baseline.json"
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+
+    assert baseline["dbm_releases"][-1] == {
+        "label": "October",
+        "url": "https://www.dbm.gov.ph/index.php/status-of-allotment-releases?catid=307&id=4405&view=article",
+    }
+
+
 def test_rejects_missing_or_duplicate_dbm_catalog_entries() -> None:
     with pytest.raises(SourceMonitorError, match="2026"):
         parse_dbm_release_catalog(b"<div id='rlta-panel-2025'></div>", 2026)
@@ -357,6 +605,4 @@ def test_compares_observations_without_hiding_added_or_changed_records() -> None
         **unchanged,
         "hgab_2027": {"source_commit": "e" * 40, "built_at": "later"},
     }
-    assert compare_observations(baseline, hgab_changed) == (
-        "hgab_2027: source commit changed",
-    )
+    assert compare_observations(baseline, hgab_changed) == ("hgab_2027: source commit changed",)
