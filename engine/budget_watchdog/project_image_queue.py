@@ -73,16 +73,20 @@ _REQUEUE_BLOCKED_SQL = (
     "ORDER BY image_tasks.priority, image_tasks.contract_id LIMIT ?"
 )
 _LAST_RECHECKED_CONFLICT_SQL = """
+    WITH held AS MATERIALIZED (
+        SELECT contract_id, status
+        FROM image_tasks
+        WHERE status NOT IN ('verified_exact', 'no_images', 'count_conflict')
+          AND detail_sha256 IS NOT NULL AND list_sha256 IS NOT NULL
+    )
     SELECT attempts.contract_id, attempts.attempted_at, attempts.note, saved.current_status
     FROM image_attempts AS attempts
     JOIN (
         SELECT history.contract_id, MAX(history.attempt_id) AS attempt_id,
                tasks.status AS current_status
         FROM image_attempts AS history
-        JOIN image_tasks AS tasks USING (contract_id)
+        JOIN held AS tasks USING (contract_id)
         WHERE history.status = 'count_conflict'
-          AND tasks.status NOT IN ('verified_exact', 'no_images', 'count_conflict')
-          AND tasks.detail_sha256 IS NOT NULL AND tasks.list_sha256 IS NOT NULL
         GROUP BY history.contract_id, tasks.status
     ) AS saved USING (attempt_id)
 """
