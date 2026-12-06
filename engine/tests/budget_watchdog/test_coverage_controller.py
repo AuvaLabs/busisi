@@ -107,6 +107,28 @@ def test_automation_controller_uses_every_health_failure() -> None:
     assert should_halt_cycle(metrics)
 
 
+def test_denied_media_does_not_increase_acquisition_load() -> None:
+    batch = ProjectImageBatchResult(
+        claimed=25,
+        verified_exact=0,
+        no_images=0,
+        count_conflict=0,
+        retry=0,
+        blocked=25,
+        images_archived=0,
+        rate_limited=0,
+        source_failure=25,
+        server_failure=0,
+        validation_failure=0,
+        controller_failures=0,
+    )
+    metrics = _metrics(batch)
+    assert not should_halt_cycle(metrics)
+    state = advance_controller(CoverageControllerState.initial(), metrics)
+    assert state.healthy_streak == 0
+    assert state.batch_limit == 500
+
+
 def test_rechecks_never_consume_more_than_half_of_a_cycle() -> None:
     assert _recheck_limit(1) == 0
     assert _recheck_limit(25) == 6

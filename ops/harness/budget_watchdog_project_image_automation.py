@@ -250,6 +250,7 @@ def _metrics(batch: ProjectImageBatchResult) -> CoverageCycleMetrics:
         claimed=batch.claimed,
         failures=batch.controller_failures,
         rate_limited=batch.rate_limited,
+        unresolved=batch.retry + batch.blocked,
     )
 
 
