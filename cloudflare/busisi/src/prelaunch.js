@@ -9,6 +9,7 @@ import {
   homeBody,
   integrityBody,
   methodologyBody,
+  projectTypesBody,
   releasesBody,
   signalsBody,
   siteCss,
@@ -42,9 +43,12 @@ import {
   queryAccountabilityEvents,
 } from './accountability-query.js';
 import { alertsRss } from './alerts-feed.js';
+import { communityNeedsBody } from './community-needs-content.js';
+import { getPovertyStatus } from './poverty-status-query.js';
 import { getAlertFeed } from './alerts-query.js';
 import {
   fy2027ChangeConcentrationBody,
+  fy2027HealthFacilityChangesBody,
   fy2027StageChangesBody,
   multipurposeBuildingsBody,
   multipurposeEvidenceBody,
@@ -131,6 +135,18 @@ const CONTRACTS_SCHEMA = Object.freeze({
   isPartOf: { '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/` },
 });
 
+const PROJECT_TYPES_SCHEMA = Object.freeze({
+  '@context': 'https://schema.org',
+  '@type': 'Dataset',
+  name: 'Busisi DPWH public project type explorer',
+  url: `${SITE.origin}/projects/`,
+  description: 'Explore saved DPWH project records by physical type, public purpose, type of work, funding program, place, year, and reported status.',
+  temporalCoverage: '2024/2026',
+  spatialCoverage: 'Philippines',
+  isAccessibleForFree: true,
+  isPartOf: { '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/` },
+});
+
 const SIGNALS_SCHEMA = Object.freeze({
   '@context': 'https://schema.org',
   '@type': 'Dataset',
@@ -192,10 +208,10 @@ const AGENCIES_SCHEMA = Object.freeze({
 const RELEASES_SCHEMA = Object.freeze({
   '@context': 'https://schema.org',
   '@type': 'Dataset',
-  name: 'FY2026 Philippine allotment releases as of 30 September 2026',
+  name: 'FY2026 Philippine allotment releases as of 31 October 2026',
   url: `${SITE.origin}/releases/`,
   description: 'Official DBM allotment-release totals checked across departments, attached agencies, subunits, and Special Purpose Funds.',
-  temporalCoverage: '2026-01-01/2026-09-30',
+  temporalCoverage: '2026-01-01/2026-10-31',
   spatialCoverage: 'Philippines',
   isAccessibleForFree: true,
   isPartOf: { '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/` },
@@ -267,6 +283,18 @@ const PUBLIC_SERVICES_SCHEMA = Object.freeze({
   isPartOf: { '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/` },
 });
 
+const COMMUNITY_NEEDS_SCHEMA = Object.freeze({
+  '@context': 'https://schema.org',
+  '@type': 'Dataset',
+  name: 'Busisi Philippine community population context',
+  url: `${SITE.origin}/needs/`,
+  description: 'Official 2024 PSA population and household counts from regions through barangays, presented as context for public spending questions.',
+  temporalCoverage: '2024-07-01',
+  spatialCoverage: 'Philippines',
+  isAccessibleForFree: true,
+  isPartOf: { '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/` },
+});
+
 const RESEARCH_SCHEMA = Object.freeze({
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
@@ -330,6 +358,19 @@ const FY2027_CHANGE_CONCENTRATION_SCHEMA = Object.freeze({
   isPartOf: { '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/` },
 });
 
+const FY2027_HEALTH_FACILITY_CHANGES_SCHEMA = Object.freeze({
+  '@context': 'https://schema.org',
+  '@type': 'AnalysisNewsArticle',
+  headline: 'What changed in the FY2027 health-facility project list?',
+  url: `${SITE.origin}/research/fy2027-health-facility-changes/`,
+  description: 'A checked comparison of 746 FY2027 health-facility rows in the NEP and House lists, with source and spending limits explained.',
+  datePublished: '2026-11-25',
+  dateModified: '2026-11-25',
+  inLanguage: ['en-PH', 'fil-PH'],
+  isAccessibleForFree: true,
+  isPartOf: { '@type': 'WebSite', name: SITE.name, url: `${SITE.origin}/` },
+});
+
 const RESEARCH_RELEASE_HISTORY_SCHEMA = Object.freeze({
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
@@ -356,12 +397,18 @@ const response = (body, { status = 200, type, cache = 'public, max-age=3600' }) 
   },
 });
 
-const home = () => page(document({
+const latestEvidenceCheck = (...values) => values.reduce((latest, value) => {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return latest;
+  if (!latest || Date.parse(value) > Date.parse(latest)) return value;
+  return latest;
+}, null);
+
+const home = (checkedAt = null) => page(document({
   title: 'Busisi | Philippine public project evidence',
   description: SITE.description,
   canonicalPath: '/',
-  body: homeBody,
-  schema: HOME_SCHEMA,
+  body: homeBody(checkedAt),
+  schema: checkedAt ? { ...HOME_SCHEMA, dateModified: checkedAt } : HOME_SCHEMA,
 }));
 
 const collectionSchema = (name, description, path) => ({
@@ -389,6 +436,14 @@ const places = () => page(document({
   canonicalPath: '/places/',
   body: placesBody,
   schema: collectionSchema('Busisi place directory', 'Philippine public projects grouped by recorded source place labels.', '/places/'),
+}));
+
+const communityNeeds = (poverty = null) => page(document({
+  title: 'What do Philippine communities need? | Busisi',
+  description: 'Explore official 2024 PSA population and household counts, then use them as context when examining public projects and budgets.',
+  canonicalPath: '/needs/',
+  body: communityNeedsBody(poverty),
+  schema: COMMUNITY_NEEDS_SCHEMA,
 }));
 
 const sources = () => page(document({
@@ -439,6 +494,14 @@ const contracts = () => page(document({
   schema: CONTRACTS_SCHEMA,
 }));
 
+const projectTypes = () => page(document({
+  title: 'Explore DPWH public works by project type | Busisi',
+  description: 'Find Philippine roads, bridges, flood control, schools, health facilities, multipurpose buildings, and other DPWH projects by place, year, work, and status.',
+  canonicalPath: '/projects/',
+  body: projectTypesBody,
+  schema: PROJECT_TYPES_SCHEMA,
+}));
+
 const signals = () => page(document({
   title: 'Philippine budget review desk | Busisi',
   description: 'Rank FY2027 budget changes, inspect concentrations and export source-linked review candidates generated without model inference.',
@@ -481,7 +544,7 @@ const agencies = () => page(document({
 
 const releases = () => page(document({
   title: 'FY2026 Philippine allotment releases | Busisi',
-  description: 'Search checked official DBM allotment-release totals by department, attached agency, subunit, and Special Purpose Fund as of 30 September 2026.',
+  description: 'Search checked official DBM allotment-release totals by department, attached agency, subunit, and Special Purpose Fund as of 31 October 2026.',
   canonicalPath: '/releases/',
   body: releasesBody,
   schema: RELEASES_SCHEMA,
@@ -584,6 +647,14 @@ const fy2027ChangeConcentration = () => page(document({
   canonicalPath: '/research/fy2027-change-concentration/',
   body: fy2027ChangeConcentrationBody,
   schema: FY2027_CHANGE_CONCENTRATION_SCHEMA,
+}));
+
+const fy2027HealthFacilityChanges = () => page(document({
+  title: 'What changed in the FY2027 health-facility list? | Busisi',
+  description: 'Compare 746 FY2027 health-facility rows in the NEP and House lists, see where amounts changed, and understand what the records do not prove.',
+  canonicalPath: '/research/fy2027-health-facility-changes/',
+  body: fy2027HealthFacilityChangesBody,
+  schema: FY2027_HEALTH_FACILITY_CHANGES_SCHEMA,
 }));
 
 const researchReleaseHistory = () => page(document({
@@ -718,6 +789,11 @@ Allow: /api/v1/alerts
 Allow: /api/v1/research
 Allow: /api/v1
 Allow: /api/v1/places
+Allow: /api/v1/community-needs
+Allow: /api/v1/community-needs-summary
+Allow: /api/v1/poverty-status
+Allow: /api/v1/project-types
+Allow: /api/v1/project-types/summary
 Allow: /feeds/updates.xml
 Disallow: /api/
 Disallow: /watchlist/
@@ -730,20 +806,23 @@ const sitemap = () => response(`<?xml version="1.0" encoding="UTF-8"?>
   <url><loc>${SITE.origin}/sulit/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/explore/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/contracts/</loc><lastmod>2026-11-03</lastmod></url>
+  <url><loc>${SITE.origin}/projects/</loc><lastmod>2026-11-15</lastmod></url>
   <url><loc>${SITE.origin}/contractors/</loc><lastmod>2026-11-04</lastmod></url>
   <url><loc>${SITE.origin}/places/</loc><lastmod>2026-11-04</lastmod></url>
+  <url><loc>${SITE.origin}/needs/</loc><lastmod>2026-11-16</lastmod></url>
   <url><loc>${SITE.origin}/sources/</loc><lastmod>2026-11-04</lastmod></url>
   <url><loc>${SITE.origin}/watch/</loc><lastmod>2026-11-04</lastmod></url>
   <url><loc>${SITE.origin}/changes/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/agencies/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/releases/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/budget-trail/</loc><lastmod>2026-11-03</lastmod></url>
-  <url><loc>${SITE.origin}/audit/</loc><lastmod>2026-11-03</lastmod></url>
+  <url><loc>${SITE.origin}/audit/</loc><lastmod>2026-11-15</lastmod></url>
   <url><loc>${SITE.origin}/procurement/</loc><lastmod>2026-11-03</lastmod></url>
-  <url><loc>${SITE.origin}/audit/reports/coa-oda-consolidated-2024/</loc><lastmod>2026-11-03</lastmod></url>
-  <url><loc>${SITE.origin}/audit/reports/coa-dpwh-region-i-sao-2023-02/</loc><lastmod>2026-11-03</lastmod></url>
-  <url><loc>${SITE.origin}/audit/reports/coa-cpa-benguet-local-roads-2022/</loc><lastmod>2026-11-03</lastmod></url>
-  <url><loc>${SITE.origin}/audit/reports/coa-cpa-capiz-fmr-2015-01/</loc><lastmod>2026-11-03</lastmod></url>
+  <url><loc>${SITE.origin}/audit/reports/coa-oda-consolidated-2025/</loc><lastmod>2026-11-15</lastmod></url>
+  <url><loc>${SITE.origin}/audit/reports/coa-oda-consolidated-2024/</loc><lastmod>2026-11-15</lastmod></url>
+  <url><loc>${SITE.origin}/audit/reports/coa-dpwh-region-i-sao-2023-02/</loc><lastmod>2026-11-15</lastmod></url>
+  <url><loc>${SITE.origin}/audit/reports/coa-cpa-benguet-local-roads-2022/</loc><lastmod>2026-11-15</lastmod></url>
+  <url><loc>${SITE.origin}/audit/reports/coa-cpa-capiz-fmr-2015-01/</loc><lastmod>2026-11-15</lastmod></url>
   <url><loc>${SITE.origin}/signals/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/integrity/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/accountability/</loc><lastmod>2026-11-04</lastmod></url>
@@ -755,6 +834,7 @@ const sitemap = () => response(`<?xml version="1.0" encoding="UTF-8"?>
   <url><loc>${SITE.origin}/research/multipurpose-buildings/evidence/</loc><lastmod>2026-11-05</lastmod></url>
   <url><loc>${SITE.origin}/research/fy2027-nep-house-changes/</loc><lastmod>2026-11-04</lastmod></url>
   <url><loc>${SITE.origin}/research/fy2027-change-concentration/</loc><lastmod>2026-11-05</lastmod></url>
+  <url><loc>${SITE.origin}/research/fy2027-health-facility-changes/</loc><lastmod>2026-11-25</lastmod></url>
   <url><loc>${SITE.origin}/research/releases/</loc><lastmod>2026-11-05</lastmod></url>
   <url><loc>${SITE.origin}/methodology/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/projects/corazon-2022-combined/</loc><lastmod>2026-11-03</lastmod></url>
@@ -781,8 +861,10 @@ Official source records and checked FY2027 stage comparisons are public. Suggest
 - Public value desk: ${SITE.origin}/sulit/
 - Explorer: ${SITE.origin}/explore/
 - Contract intelligence: ${SITE.origin}/contracts/
+- Project type explorer: ${SITE.origin}/projects/
 - Contractor directory: ${SITE.origin}/contractors/
 - Place directory: ${SITE.origin}/places/
+- Community needs: ${SITE.origin}/needs/
 - Source guide: ${SITE.origin}/sources/
 - Source watch: ${SITE.origin}/watch/
 - Evidence update feed: ${SITE.origin}/feeds/updates.xml
@@ -803,6 +885,7 @@ Official source records and checked FY2027 stage comparisons are public. Suggest
 - Multipurpose-building public-value evidence queue: ${SITE.origin}/research/multipurpose-buildings/evidence/
 - FY2027 NEP-to-House project-list investigation: ${SITE.origin}/research/fy2027-nep-house-changes/
 - FY2027 change-concentration investigation: ${SITE.origin}/research/fy2027-change-concentration/
+- FY2027 health-facility list investigation: ${SITE.origin}/research/fy2027-health-facility-changes/
 - Corrections and research release history: ${SITE.origin}/research/releases/
 - Methodology: ${SITE.origin}/methodology/
 
@@ -814,11 +897,16 @@ Official source records and checked FY2027 stage comparisons are public. Suggest
 - Official school-list check status: ${SITE.origin}/api/v1/facility-registry-status
 - Public API catalogue: ${SITE.origin}/api/v1
 - Projects grouped by recorded place: ${SITE.origin}/api/v1/places
+- Official PSA population context: ${SITE.origin}/api/v1/community-needs
+- PSA population coverage summary: ${SITE.origin}/api/v1/community-needs-summary
+- PSA local poverty spreadsheet status: ${SITE.origin}/api/v1/poverty-status
+- Projects grouped by type, purpose, and work: ${SITE.origin}/api/v1/project-types
 - Evidence updates: ${SITE.origin}/api/v1/alerts
 - Published research packages: ${SITE.origin}/api/v1/research
 - Ready multipurpose-building editorial package: ${SITE.origin}/data/research/multipurpose-buildings/v6/editorial-package.json
 - Ready FY2027 stage-change editorial package: ${SITE.origin}/data/research/fy2027-nep-house-changes/v1/editorial-package.json
 - Ready FY2027 concentration editorial package: ${SITE.origin}/data/research/fy2027-change-concentration/v1/editorial-package.json
+- Ready FY2027 health-facility editorial package: ${SITE.origin}/data/research/fy2027-health-facility-changes/v1/editorial-package.json
 - Research release history: ${SITE.origin}/data/research/release-history.json
 
 ## Evidence and publication rules
@@ -839,7 +927,7 @@ Official source records and checked FY2027 stage comparisons are public. Suggest
 `, { type: 'text/plain; charset=utf-8' });
 
 const assets = (path) => {
-  if (path === '/assets/site.css' || path === '/assets/site-visual-v2.css' || path === '/assets/site-visual-v3.css' || path === '/assets/site-visual-v4.css' || path === '/assets/site-visual-v5.css' || path === '/assets/site-visual-v6.css' || path === '/assets/site-visual-v7.css' || path === '/assets/site-visual-v8.css' || path === '/assets/site-visual-v9.css' || path === '/assets/site-visual-v10.css' || path === '/assets/site-visual-v11.css' || path === '/assets/site-visual-v12.css' || path === '/assets/site-visual-v13.css' || path === '/assets/site-visual-v14.css' || path === '/assets/site-visual-v15.css' || path === '/assets/site-visual-v16.css' || path === '/assets/site-visual-v17.css' || path === '/assets/site-visual-v18.css' || path === '/assets/site-visual-v19.css' || path === '/assets/site-visual-v20.css') {
+  if (path === '/assets/site.css' || path === '/assets/site-visual-v2.css' || path === '/assets/site-visual-v3.css' || path === '/assets/site-visual-v4.css' || path === '/assets/site-visual-v5.css' || path === '/assets/site-visual-v6.css' || path === '/assets/site-visual-v7.css' || path === '/assets/site-visual-v8.css' || path === '/assets/site-visual-v9.css' || path === '/assets/site-visual-v10.css' || path === '/assets/site-visual-v11.css' || path === '/assets/site-visual-v12.css' || path === '/assets/site-visual-v13.css' || path === '/assets/site-visual-v14.css' || path === '/assets/site-visual-v15.css' || path === '/assets/site-visual-v16.css' || path === '/assets/site-visual-v17.css' || path === '/assets/site-visual-v18.css' || path === '/assets/site-visual-v19.css' || path === '/assets/site-visual-v20.css' || path === '/assets/site-visual-v21.css') {
     return response(siteCss, { type: 'text/css; charset=utf-8', cache: 'public, max-age=604800, immutable' });
   }
   if (path === '/assets/favicon.svg') {
@@ -862,6 +950,27 @@ const projectImage = async (env, imageId) => {
       ...SECURITY_HEADERS,
       'cache-control': 'public, max-age=31536000, immutable',
       'content-type': record.content_type,
+      etag: `"${record.artifact_sha256}"`,
+    },
+  });
+};
+
+const coaReportFile = async (env, reportId) => {
+  if (!env.DB || !env.PROJECT_MEDIA || !/^[a-z0-9-]{1,160}$/.test(reportId)) return null;
+  const record = await env.DB.prepare(`
+    SELECT artifact_sha256
+    FROM coa_reports
+    WHERE report_id = ? AND acquisition_status = 'verified_archived'
+  `).bind(reportId).first();
+  if (!record?.artifact_sha256 || !/^[a-f0-9]{64}$/.test(record.artifact_sha256)) return null;
+  const object = await env.PROJECT_MEDIA.get(`coa-reports/${record.artifact_sha256}.pdf`);
+  if (!object?.body) return null;
+  return new Response(object.body, {
+    headers: {
+      ...SECURITY_HEADERS,
+      'cache-control': 'public, max-age=31536000, immutable',
+      'content-disposition': `inline; filename="${reportId}.pdf"`,
+      'content-type': 'application/pdf',
       etag: `"${record.artifact_sha256}"`,
     },
   });
@@ -895,13 +1004,16 @@ const route = (path) => {
   if (path === '/sulit' || path === '/sulit/') return sulit();
   if (path === '/explore' || path === '/explore/') return explore();
   if (path === '/contracts' || path === '/contracts/') return contracts();
+  if (path === '/projects' || path === '/projects/') return projectTypes();
   if (path === '/contractors' || path === '/contractors/') return contractorDirectory();
   if (path === '/places' || path === '/places/') return places();
+  if (path === '/needs' || path === '/needs/') return communityNeeds();
   if (path === '/research' || path === '/research/') return research();
   if (path === '/research/multipurpose-buildings' || path === '/research/multipurpose-buildings/') return multipurposeBuildings();
   if (path === '/research/multipurpose-buildings/evidence' || path === '/research/multipurpose-buildings/evidence/') return multipurposeEvidence();
   if (path === '/research/fy2027-nep-house-changes' || path === '/research/fy2027-nep-house-changes/') return fy2027StageChanges();
   if (path === '/research/fy2027-change-concentration' || path === '/research/fy2027-change-concentration/') return fy2027ChangeConcentration();
+  if (path === '/research/fy2027-health-facility-changes' || path === '/research/fy2027-health-facility-changes/') return fy2027HealthFacilityChanges();
   if (path === '/research/releases' || path === '/research/releases/') return researchReleaseHistory();
   if (path === '/sources' || path === '/sources/') return sources();
   if (path === '/watch' || path === '/watch/') return watch();
@@ -945,6 +1057,7 @@ export default {
       || url.pathname === '/api/v1/research/multipurpose-buildings'
       || url.pathname === '/api/v1/research/fy2027-nep-house-changes'
       || url.pathname === '/api/v1/research/fy2027-change-concentration'
+      || url.pathname === '/api/v1/research/fy2027-health-facility-changes'
       || ((url.pathname === '/healthz' || url.pathname.startsWith('/api/')) && env.DB))) {
       return dataWorker.fetch(request, env);
     }
@@ -952,8 +1065,23 @@ export default {
       return response('Method not allowed\n', { status: 405, type: 'text/plain; charset=utf-8', cache: 'no-store' });
     }
     let result = null;
+    if (url.pathname === '/' && env.DB) {
+      const [coverageResult, sourceResult] = await Promise.allSettled([
+        getCoverageStatus(env.DB), getSourceMonitorStatus(env.DB),
+      ]);
+      const coverageStatus = coverageResult.status === 'fulfilled' ? coverageResult.value : null;
+      const sourceStatus = sourceResult.status === 'fulfilled' ? sourceResult.value : null;
+      result = home(latestEvidenceCheck(
+        coverageStatus?.released_at,
+        sourceStatus?.checked_at,
+      ));
+    }
     const imageMatch = url.pathname.match(/^\/media\/project-images\/([a-f0-9]{64})$/);
     if (imageMatch) result = await projectImage(env, imageMatch[1]);
+    const auditFileMatch = url.pathname.match(
+      /^\/audit\/reports\/([a-z0-9-]{1,160})\/source\.pdf$/,
+    );
+    if (!result && auditFileMatch) result = await coaReportFile(env, auditFileMatch[1]);
     const projectMatch = url.pathname.match(/^\/projects\/([a-z0-9-]+)\/?$/);
     if (projectMatch && env.DB) {
       const payload = await getEnhancedProject(env.DB, projectMatch[1]);
@@ -994,6 +1122,9 @@ export default {
     }
     if (!result && (url.pathname === '/public-services' || url.pathname === '/public-services/') && env.DB) {
       result = publicServices(await getPublicServicesSummary(env.DB));
+    }
+    if (!result && (url.pathname === '/needs' || url.pathname === '/needs/') && env.DB) {
+      result = communityNeeds(await getPovertyStatus(env.DB));
     }
     const facilityMatch = url.pathname.match(/^\/facilities\/([^/]+)\/?$/);
     if (!result && facilityMatch && env.DB) {
