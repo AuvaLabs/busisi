@@ -1,0 +1,35 @@
+[
+  {
+    "claim_ids": [
+      "records-checked",
+      "ongoing-at-100",
+      "completed-below-100"
+    ],
+    "evidence_state": "verified",
+    "id": "short-answer",
+    "result": "In Busisi’s saved Department of Public Works and Highways (DPWH) records, 5,744 contracts show 100% progress and are marked ongoing. 7 contracts are marked completed with progress below 100%.",
+    "title": "The short answer"
+  },
+  {
+    "claim_ids": [
+      "ongoing-phase",
+      "ongoing-package",
+      "ongoing-phase-and-package",
+      "labasan-packages"
+    ],
+    "evidence_state": "source_reported",
+    "id": "one-phase-three-packages",
+    "result": "The saved DPWH file lists three east-bank contracts for Labasan River Phase 1 separately. Package 4 shows 99.71%. Packages 5 and 6 show 100%. All three say ongoing.",
+    "title": "One riverbank, one phase, three contracts"
+  },
+  {
+    "claim_ids": [
+      "lamo-bid-scope",
+      "bungahan-phase-ii"
+    ],
+    "evidence_state": "source_reported",
+    "id": "bridge-and-building",
+    "result": "The Lamo Bridge contract is marked completed with 0% progress in the saved record. The official invitation to bid identifies the work as strengthening the bridge girders with carbon fiber.",
+    "title": "The bridge and building both say completed at 0%"
+  }
+]

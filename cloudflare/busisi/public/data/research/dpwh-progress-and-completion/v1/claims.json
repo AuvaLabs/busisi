@@ -1,0 +1,111 @@
+[
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "evidence_state": "verified",
+    "id": "records-checked",
+    "scope": "FY2024–2026 in the saved DPWH file",
+    "source_ids": [
+      "dpwh-saved-delivery"
+    ],
+    "statement": "The saved file contains 56,887 contract records in scope.",
+    "unit": "contract records",
+    "value": 56887
+  },
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "evidence_state": "verified",
+    "id": "ongoing-at-100",
+    "scope": "FY2024–2026 in the saved DPWH file",
+    "source_ids": [
+      "dpwh-saved-delivery"
+    ],
+    "statement": "5,744 contracts show 100% progress and are marked ongoing.",
+    "unit": "contract records",
+    "value": 5744
+  },
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "evidence_state": "verified",
+    "id": "completed-below-100",
+    "scope": "FY2024–2026 in the saved DPWH file",
+    "source_ids": [
+      "dpwh-saved-delivery"
+    ],
+    "statement": "7 contracts are marked completed with progress below 100%.",
+    "unit": "contract records",
+    "value": 7
+  },
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "evidence_state": "verified",
+    "id": "ongoing-phase",
+    "scope": "FY2024–2026 in the saved DPWH file",
+    "source_ids": [
+      "dpwh-saved-delivery"
+    ],
+    "statement": "303 ongoing-at-100% records use the word phase in the title.",
+    "unit": "contract records",
+    "value": 303
+  },
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "evidence_state": "verified",
+    "id": "ongoing-package",
+    "scope": "FY2024–2026 in the saved DPWH file",
+    "source_ids": [
+      "dpwh-saved-delivery"
+    ],
+    "statement": "228 ongoing-at-100% records use the word package in the title.",
+    "unit": "contract records",
+    "value": 228
+  },
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "evidence_state": "verified",
+    "id": "ongoing-phase-and-package",
+    "scope": "FY2024–2026 in the saved DPWH file",
+    "source_ids": [
+      "dpwh-saved-delivery"
+    ],
+    "statement": "9 use both words.",
+    "unit": "contract records",
+    "value": 9
+  },
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "evidence_state": "source_reported",
+    "id": "labasan-packages",
+    "scope": "Named contracts only",
+    "source_ids": [
+      "dpwh-saved-delivery"
+    ],
+    "statement": "The saved DPWH file lists three east-bank contracts for Labasan River Phase 1 separately. Package 4 shows 99.71%. Packages 5 and 6 show 100%. All three say ongoing.",
+    "unit": null,
+    "value": null
+  },
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "evidence_state": "source_reported",
+    "id": "bungahan-phase-ii",
+    "scope": "Named contracts only",
+    "source_ids": [
+      "dpwh-saved-delivery"
+    ],
+    "statement": "Phase II of a multipurpose building in Bungahan, Bohol is marked completed with 0% progress. The record gives June 10, 2025 as its completion date.",
+    "unit": null,
+    "value": null
+  },
+  {
+    "calculation_id": "dpwh-progress-v1",
+    "evidence_state": "source_reported",
+    "id": "lamo-bid-scope",
+    "scope": "Named contracts only",
+    "source_ids": [
+      "dpwh-saved-delivery",
+      "lamo-philgeps-invitation"
+    ],
+    "statement": "The Lamo Bridge contract is marked completed with 0% progress in the saved record. The official invitation to bid identifies the work as strengthening the bridge girders with carbon fiber.",
+    "unit": null,
+    "value": null
+  }
+]

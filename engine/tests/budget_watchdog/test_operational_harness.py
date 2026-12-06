@@ -1,4 +1,5 @@
 import fcntl
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -24,9 +25,7 @@ def test_operational_audit_serializes_with_coverage_worker(tmp_path, monkeypatch
     assert lock_path.is_file()
 
 
-def test_operational_audit_continues_when_coverage_worker_is_busy(
-    tmp_path, monkeypatch
-) -> None:
+def test_operational_audit_continues_when_coverage_worker_is_busy(tmp_path, monkeypatch) -> None:
     lock_path = tmp_path / "cycle.lock"
     observed: list[bool] = []
     monkeypatch.setattr(operational_audit, "PIPELINE_LOCK", lock_path)
@@ -79,6 +78,25 @@ def test_frequent_audit_is_fast_and_weekly_audit_is_thorough() -> None:
     assert scheduled_audit.COMMANDS["operations"][0][-1] == "--full-integrity"
 
 
+def test_audit_recognizes_activating_oneshot_timer(monkeypatch) -> None:
+    timer = "busisi-monthly-reconciliation.timer"
+
+    def run(command, *, cwd):
+        if "list-timers" in command:
+            output = json.dumps([{"unit": item, "next": None} for item in operational_audit.TIMERS])
+        elif command[3].endswith(".timer"):
+            output = "active"
+        else:
+            output = (
+                "activating" if command[3] == timer.replace(".timer", ".service") else "inactive"
+            )
+        return {"returncode": 0, "stdout": output}
+
+    monkeypatch.setattr(operational_audit, "_run", run)
+    _, running, _ = operational_audit._timer_facts()
+    assert running == frozenset({timer})
+
+
 def test_release_facts_use_latest_immutable_published_release(tmp_path, monkeypatch) -> None:
     publications = tmp_path / "publications"
     releases = tmp_path / "releases"
@@ -116,13 +134,29 @@ def test_release_facts_use_latest_immutable_published_release(tmp_path, monkeypa
 def test_release_facts_reject_marker_without_archived_manifest(tmp_path, monkeypatch) -> None:
     publications = tmp_path / "publications"
     publications.mkdir()
-    (publications / "missing.json").write_text(
-        '{"release_id":"missing"}\n', encoding="utf-8"
-    )
+    (publications / "missing.json").write_text('{"release_id":"missing"}\n', encoding="utf-8")
     monkeypatch.setattr(operational_audit, "PUBLICATIONS", publications)
     monkeypatch.setattr(operational_audit, "RELEASES", tmp_path / "releases")
 
-    with pytest.raises(
-        ValueError, match="published release missing archived manifest: missing"
-    ):
+    with pytest.raises(ValueError, match="published release missing archived manifest: missing"):
         operational_audit._release_facts()
+
+
+def test_local_senate_monitor_respects_backoff_and_alerts(tmp_path, monkeypatch) -> None:
+    report_path = tmp_path / "data/budget_watchdog/senate-monitor/report.json"
+    report_path.parent.mkdir(parents=True)
+    report = {"monitor_state": "waiting_for_retry", "freshness_state": "stale"}
+    report_path.write_text(json.dumps(report))
+    observed = []
+
+    def run(command, *, cwd):
+        observed.extend(command)
+        return {"returncode": 0}
+
+    monkeypatch.setattr(operational_audit, "ROOT", tmp_path)
+    monkeypatch.setattr(operational_audit, "_run", run)
+    result, saved_report, path = operational_audit._senate_monitor()
+    assert observed[-2:] == ["--strict", "--respect-backoff"]
+    assert result["returncode"] == 0
+    assert saved_report == report
+    assert path == report_path

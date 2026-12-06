@@ -38,6 +38,9 @@ const expectedHealthFacilityResearch = Object.freeze({
   package_sha256: 'e838364fcbb18436975f4de0c30379bd2a702abe7b13f6052fa645633a90ea9f',
   story_id: 'fy2027-health-facility-changes-2026',
 });
+const progressResearchPath = '/research/dpwh-progress-and-completion/';
+const progressPackagePath = '/data/research/dpwh-progress-and-completion/v1/';
+const expectedProgressResearchHash = '814e698bb49f809bfb6100385b9c4ec559ed72519792c93e25aa7a23b174a630';
 const expectedChanges = Object.freeze({
   record_count: 20_431,
   quarantine_count: 426,
@@ -558,10 +561,19 @@ const verifyPages = async () => {
     'health-facility research version',
   );
 
+  const progressResearch = await request(progressResearchPath);
+  expectStatus(progressResearch, 200, progressResearchPath);
+  const progressText = await progressResearch.text();
+  expectIncludes(progressText, '5,744 contracts show 100%', 'DPWH ongoing progress control');
+  expectIncludes(progressText, '7 contracts are marked completed', 'DPWH completed progress control');
+  expectIncludes(progressText, 'payment remain unconfirmed', 'DPWH progress evidence boundary');
+  expectIncludes(progressText, 'refid=11473763', 'DPWH Lamo Bridge official notice');
+  expectIncludes(progressText, progressPackagePath, 'DPWH progress research version');
+
   const researchHistory = await request('/research/releases/');
   expectStatus(researchHistory, 200, '/research/releases/');
   const researchHistoryText = await researchHistory.text();
-  expectIncludes(researchHistoryText, '9 published packages', 'research release history');
+  expectIncludes(researchHistoryText, '10 published packages', 'research release history');
   expectIncludes(researchHistoryText, 'No corrections have been filed', 'research corrections state');
 
   const robots = await request('/robots.txt');
@@ -576,7 +588,7 @@ const verifyPages = async () => {
   const sitemap = await request('/sitemap.xml');
   expectStatus(sitemap, 200, '/sitemap.xml');
   const sitemapText = await sitemap.text();
-  for (const path of ['/projects/', '/sulit/', '/releases/', '/contracts/', '/contractors/', '/places/', '/needs/', '/sources/', '/watch/', '/explore/', '/changes/', '/budget-trail/', '/audit/', '/procurement/', '/signals/', '/integrity/', '/accountability/', '/coverage/', '/questions/', '/public-services/', '/research/multipurpose-buildings/evidence/', '/research/fy2027-nep-house-changes/', '/research/fy2027-change-concentration/', '/research/fy2027-health-facility-changes/', '/research/releases/', '/methodology/', '/projects/corazon-2024-phase-1/']) {
+  for (const path of ['/projects/', '/sulit/', '/releases/', '/contracts/', '/contractors/', '/places/', '/needs/', '/sources/', '/watch/', '/explore/', '/changes/', '/budget-trail/', '/audit/', '/procurement/', '/signals/', '/integrity/', '/accountability/', '/coverage/', '/questions/', '/public-services/', '/research/multipurpose-buildings/evidence/', '/research/fy2027-nep-house-changes/', '/research/fy2027-change-concentration/', '/research/fy2027-health-facility-changes/', progressResearchPath, '/research/releases/', '/methodology/', '/projects/corazon-2024-phase-1/']) {
     expectIncludes(sitemapText, `<loc>${publicOrigin}${path}</loc>`, `sitemap ${path}`);
   }
   if (sitemapText.includes('corazon-2026-completion')) fail('sitemap: quarantined dossier is indexed');
@@ -614,6 +626,7 @@ const verifyPages = async () => {
     '/data/research/fy2027-health-facility-changes/v1/editorial-package.json',
     'llms health-facility editorial package',
   );
+  expectIncludes(llmsText, `${progressPackagePath}editorial-package.json`, 'llms DPWH progress editorial package');
   expectIncludes(
     llmsText,
     '/data/research/release-history.json',
@@ -624,7 +637,7 @@ const verifyPages = async () => {
   expectStatus(indexNow, 200, 'IndexNow key');
   expectIncludes(await indexNow.text(), indexNowKey, 'IndexNow key');
 
-  return ['/', '/projects/', '/sulit/', '/releases/', '/contracts/', '/contractors/', '/places/', '/needs/', '/sources/', '/watch/', '/explore/', '/changes/', '/budget-trail/', '/audit/', '/procurement/', '/signals/', '/integrity/', '/accountability/', '/coverage/', '/questions/', '/public-services/', '/research/fy2027-nep-house-changes/', '/research/fy2027-change-concentration/', '/research/fy2027-health-facility-changes/', '/research/releases/', '/methodology/', '/robots.txt', '/sitemap.xml', '/llms.txt', 'IndexNow key'];
+  return ['/', '/projects/', '/sulit/', '/releases/', '/contracts/', '/contractors/', '/places/', '/needs/', '/sources/', '/watch/', '/explore/', '/changes/', '/budget-trail/', '/audit/', '/procurement/', '/signals/', '/integrity/', '/accountability/', '/coverage/', '/questions/', '/public-services/', '/research/fy2027-nep-house-changes/', '/research/fy2027-change-concentration/', '/research/fy2027-health-facility-changes/', progressResearchPath, '/research/releases/', '/methodology/', '/robots.txt', '/sitemap.xml', '/llms.txt', 'IndexNow key'];
 };
 
 const verifyDesign = async () => {
@@ -632,7 +645,7 @@ const verifyDesign = async () => {
   expectStatus(home, 200, '/');
   const html = await home.text();
   for (const value of [
-    '/assets/site-visual-v21.css',
+    '/assets/site-visual-v22.css',
     '/assets/busisi-mark-v3.svg',
     '/assets/busisi-social-v2.png',
     '/assets/busisi-civic-evidence-hero-v1.webp',
@@ -646,7 +659,7 @@ const verifyDesign = async () => {
     fail('home design: retired branding or illustration is public');
   }
 
-  const css = await request('/assets/site-visual-v21.css');
+  const css = await request('/assets/site-visual-v22.css');
   expectStatus(css, 200, 'design CSS');
   expectContentType(css, 'text/css', 'design CSS');
   const cssText = await css.text();
@@ -857,11 +870,28 @@ const verifyData = async () => {
     || healthManifest.package_sha256 !== expectedHealthFacilityResearch.package_sha256) {
     fail('health-facility research release: story, controls, or manifest is inconsistent');
   }
+  const progressEntry = researchCatalogue.data?.find(({ slug }) => slug === 'dpwh-progress-and-completion');
+  const [progressRelease, progressManifest, progressEditorial] = await Promise.all([
+    readJson('/api/v1/research/dpwh-progress-and-completion'),
+    readJson(`${progressPackagePath}manifest.json`),
+    readJson(`${progressPackagePath}editorial-package.json`),
+  ]);
+  const progressTotals = progressRelease.data?.chart_data?.totals;
+  if (progressEntry?.package_sha256 !== expectedProgressResearchHash
+    || progressRelease.data?.manifest?.package_sha256 !== expectedProgressResearchHash
+    || progressManifest.package_sha256 !== expectedProgressResearchHash
+    || progressEditorial.status !== 'ready_for_consumption'
+    || progressEditorial.story_id !== progressManifest.story_id
+    || progressTotals?.records !== 56_887
+    || progressTotals?.ongoing_at_100 !== 5_744
+    || progressTotals?.completed_below_100 !== 7) {
+    fail('DPWH progress research release: package identity, story readiness, or source counts differ');
+  }
   const researchHistory = await readJson('/api/v1/research/history');
   const staticResearchHistory = await readJson('/data/research/release-history.json');
   for (const [key, expected] of Object.entries({
-    release_count: 9,
-    story_count: 4,
+    release_count: 10,
+    story_count: 5,
     correction_count: 0,
   })) {
     if (researchHistory.data?.[key] !== expected || staticResearchHistory[key] !== expected) {

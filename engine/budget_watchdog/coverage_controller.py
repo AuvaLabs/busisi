@@ -35,10 +35,15 @@ class CoverageCycleMetrics:
     claimed: int
     failures: int
     rate_limited: int
+    unresolved: int = 0
 
     @property
     def failure_ratio(self) -> float:
         return self.failures / self.claimed if self.claimed else 0.0
+
+    @property
+    def unresolved_ratio(self) -> float:
+        return self.unresolved / self.claimed if self.claimed else 0.0
 
 
 def should_halt_cycle(metrics: CoverageCycleMetrics) -> bool:
@@ -54,6 +59,7 @@ def advance_controller(
         metrics.claimed > 0
         and metrics.rate_limited == 0
         and metrics.failure_ratio <= HEALTHY_FAILURE_RATIO
+        and metrics.unresolved_ratio <= HEALTHY_FAILURE_RATIO
     )
     if healthy:
         streak = state.healthy_streak + 1

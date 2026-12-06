@@ -1,4 +1,5 @@
 import {
+  dpwhProgressRelease,
   fy2027ChangeConcentrationRelease,
   fy2027HealthFacilityChangesRelease,
   fy2027StageChangesRelease,
@@ -310,6 +311,67 @@ export const fy2027HealthFacilityChangesBody = `
     <section class="research-section evidence-callout"><div><p class="kicker">What this does not prove</p><h2>The comparison stops before the final budget and spending stages.</h2><p>It does not establish who requested a change, why it changed, whether it survived the Senate and bicameral stages, or whether money was later released, awarded, paid, or used.</p><p>The source also reports that the NEP row sum is PHP 140,000 below the published annex control. Busisi uses the checked row sum and shows this difference instead of hiding it.</p></div><aside><strong>What to check next</strong><p>Compare the Senate and bicameral health-facility schedules, then follow surviving items into the enacted GAA and Department of Budget and Management allotment releases.</p></aside></section>
 
     <section class="research-section research-method"><div><p class="kicker">Where this information came from</p><h2>The public article and downloads use the same checked release.</h2><p>BetterGov provided the row extraction and initial matching from Department of Budget and Management and House documents. Busisi saved and checked the source files, row structure, counts, arithmetic, and stated totals before publication.</p><dl><div><dt>Source-file check code</dt><dd><code>${escapeHtml(fy2027HealthFacilityChangesRelease.manifest.source_artifact_sha256)}</code></dd></div><div><dt>Research-package check code</dt><dd><code>${escapeHtml(fy2027HealthFacilityChangesRelease.manifest.package_sha256)}</code></dd></div></dl></div><div class="research-downloads"><a href="/data/research/fy2027-health-facility-changes/v1/manifest.json">Download the research package</a><a href="/data/research/fy2027-health-facility-changes/v1/story.json">Download the finished story</a><a href="/data/research/fy2027-health-facility-changes/v1/sources.json">See the source list</a><a href="/data/research/fy2027-health-facility-changes/v1/chart-data.json">Download the table data</a><a href="/changes/?dataset=hfep">Explore all health-facility changes</a><a href="/methodology/">Read the Busisi method</a></div></section>
+  </article>`;
+
+const progressLabels = {
+  '25OB0135': 'Labasan River, Phase 1 Package 4',
+  '25OB0136': 'Labasan River, Phase 1 Package 5',
+  '25OB0137': 'Labasan River, Phase 1 Package 6',
+  '24HA0162': 'Bungahan multipurpose building, Phase II',
+  '25BJ0015': 'Lamo Bridge girder strengthening',
+};
+
+const progressCaseTable = (records, caption) => `<div class="research-table-wrap"><table class="example-table">
+  <caption>${escapeHtml(caption)}</caption>
+  <thead><tr><th scope="col">Contract</th><th scope="col">Reported status</th><th scope="col">Reported progress</th></tr></thead>
+  <tbody>${records.map((record) => `<tr>
+    <th scope="row"><a href="${escapeHtml(record.reader_url)}">${escapeHtml(record.contract_id)}</a><small>${escapeHtml(progressLabels[record.contract_id])}</small></th>
+    <td>${record.status === 'On-Going' ? 'Ongoing' : escapeHtml(record.status)}</td><td>${number(Number(record.progress))}%</td>
+  </tr>`).join('')}</tbody>
+</table></div>`;
+
+const progressSection = (section, extra, className = 'research-section') => `
+  <section class="${className}" aria-labelledby="progress-${escapeHtml(section.id)}">
+    <div class="progress-copy"><h2 id="progress-${escapeHtml(section.id)}">${escapeHtml(section.heading)}</h2>
+      ${section.copy.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('')}
+    </div>${extra}
+  </section>`;
+
+const { manifest: progressManifest, story: progressStory, sources: [savedDpwh, lamoNotice] } = dpwhProgressRelease;
+const [progressAnswer, labasanSection, completedSection, progressLimits] = progressStory.sections;
+const { labasan, completed_examples: completedExamples } = dpwhProgressRelease.project_examples;
+const progressDownloadBase = `/data/research/${progressManifest.slug}/v${progressManifest.version}`;
+
+const progressRegionTable = `<details class="research-section">
+  <summary>See counts by recorded region</summary>
+  <div class="research-table-wrap"><table>
+    <caption>Contract records grouped by the region in the saved file</caption>
+    <thead><tr><th scope="col">Region</th><th scope="col">All records</th><th scope="col">Ongoing at 100%</th><th scope="col">Completed below 100%</th></tr></thead>
+    <tbody>${dpwhProgressRelease.chart_data.regions.map((region) => `<tr><th scope="row">${escapeHtml(region.region)}</th><td>${number(region.records)}</td><td>${number(region.ongoing_at_100)}</td><td>${number(region.completed_below_100)}</td></tr>`).join('')}</tbody>
+  </table></div>
+</details>`;
+
+const progressNextChecks = `<ul>${progressStory.next_checks.map(({ office, record, question }) => `
+  <li><strong>${escapeHtml(office)}</strong>. Ask for the ${escapeHtml(record)}. ${escapeHtml(question)}</li>`).join('')}</ul>`;
+
+export const dpwhProgressBody = `
+  <article class="research-article progress-article">
+    <header class="research-hero"><p class="kicker">Infrastructure investigation</p><h1>${escapeHtml(progressStory.headline)}</h1><p class="lede">${escapeHtml(progressStory.deck)}</p><p class="progress-scope">FY2024–2026 contracts · Records through <time datetime="${progressManifest.data_cutoff}">January 22, 2026</time></p></header>
+    ${progressSection(progressAnswer, `<div class="research-downloads"><a href="/integrity/?signal=status_progress_conflict">See contracts marked ongoing at 100%</a><a href="/integrity/?signal=completed_progress_conflict">See contracts marked completed below 100%</a></div>`, 'research-answer')}
+    ${progressSection(labasanSection, progressCaseTable(labasan, 'Slope protection contracts on the Labasan River east bank, Taguig'))}
+    ${progressSection(completedSection, progressCaseTable(completedExamples, 'Two contracts marked completed at 0%') + `<p><a href="${escapeHtml(lamoNotice.source_url)}">Read the official Lamo Bridge invitation to bid</a></p>`)}
+    ${progressRegionTable}
+    ${progressSection(progressLimits, progressNextChecks)}
+    <section class="research-section research-method"><div><h2>Where this information came from</h2>
+      <p>${escapeHtml(progressStory.method_summary.denominators[0])}</p>
+      <p>Busisi compared two fields on each contract record in a saved DPWH data file provided by BetterGov PH. Progress fell outside 0–100% in ${number(dpwhProgressRelease.chart_data.totals.invalid_progress)} records. Those contracts are included in the total and excluded from the mismatch counts.</p>
+      </div><div class="research-downloads">
+        <a href="${escapeHtml(savedDpwh.source_url)}">Download the saved contract data</a>
+        <a href="${progressDownloadBase}/chart-data.json">Download the figures</a>
+        <a href="${progressDownloadBase}/sources.json">See the source list</a>
+        <a href="${progressDownloadBase}/manifest.json">See the research package</a>
+      </div>
+    </section>
   </article>`;
 
 const concentrationClaims = new Map(

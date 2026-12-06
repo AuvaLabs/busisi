@@ -34,6 +34,7 @@ const paths = [
   '/research/multipurpose-buildings/evidence/',
   '/research/fy2027-nep-house-changes/',
   '/research/fy2027-change-concentration/',
+  '/research/dpwh-progress-and-completion/',
   '/research/releases/',
   '/methodology/',
   '/contracts/24CM0078/',

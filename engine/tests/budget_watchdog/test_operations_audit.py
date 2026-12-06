@@ -35,6 +35,27 @@ def test_accepts_a_current_reconciled_operational_state() -> None:
     assert audit_operational_facts(_facts(), now=NOW) == ()
 
 
+def test_reconciles_release_with_retained_conflict_evidence() -> None:
+    facts = _facts(
+        queue_statuses={"pending": 90, "verified_exact": 5, "no_images": 3, "retry": 2},
+        publication_statuses={
+            "pending": 90,
+            "verified_exact": 5,
+            "no_images": 3,
+            "count_conflict": 2,
+        },
+    )
+    assert audit_operational_facts(facts, now=NOW) == ()
+    assert "public release exceeds completed private queue evidence" in audit_operational_facts(
+        _facts(
+            queue_statuses=facts.queue_statuses,
+            publication_statuses=facts.publication_statuses,
+            release_completed=11,
+        ),
+        now=NOW,
+    )
+
+
 def test_reports_each_fail_closed_operational_gap() -> None:
     facts = _facts(
         queue_statuses={"pending": 80, "verified_exact": 5},

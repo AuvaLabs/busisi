@@ -1,8 +1,23 @@
 {
   "correction_count": 0,
   "policy": "A correction changes an error or supported conclusion. Editorial expansions and data updates are labelled separately. Older immutable packages remain available.",
-  "release_count": 9,
+  "release_count": 10,
   "releases": [
+    {
+      "affects_findings": false,
+      "canonical_url": "https://busisi.org/research/dpwh-progress-and-completion/",
+      "change_type": "initial",
+      "data_cutoff": "2026-01-22",
+      "headline": "When a DPWH contract shows 100%, what can we verify?",
+      "manifest_url": "https://busisi.org/data/research/dpwh-progress-and-completion/v1/manifest.json",
+      "package_sha256": "814e698bb49f809bfb6100385b9c4ec559ed72519792c93e25aa7a23b174a630",
+      "published_at": "2026-12-03",
+      "slug": "dpwh-progress-and-completion",
+      "story_id": "dpwh-progress-and-completion-2026",
+      "summary": "Initial checked comparison of DPWH status and progress, with five named contracts and the official Lamo Bridge invitation to bid.",
+      "supersedes_version": null,
+      "version": 1
+    },
     {
       "affects_findings": false,
       "canonical_url": "https://busisi.org/research/fy2027-health-facility-changes/",
@@ -140,5 +155,5 @@
     }
   ],
   "schema_version": "1.0",
-  "story_count": 4
+  "story_count": 5
 }

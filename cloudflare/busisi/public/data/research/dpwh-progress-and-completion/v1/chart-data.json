@@ -1,0 +1,171 @@
+{
+  "regions": [
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 2,
+      "records": 21,
+      "region": "Central Office"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 326,
+      "records": 2238,
+      "region": "Cordillera Administrative Region"
+    },
+    {
+      "completed_below_100": 1,
+      "invalid_progress": 0,
+      "ongoing_at_100": 379,
+      "records": 3900,
+      "region": "National Capital Region"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 256,
+      "records": 1960,
+      "region": "Negros Island Region"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 433,
+      "records": 4565,
+      "region": "Region I"
+    },
+    {
+      "completed_below_100": 2,
+      "invalid_progress": 0,
+      "ongoing_at_100": 441,
+      "records": 3731,
+      "region": "Region II"
+    },
+    {
+      "completed_below_100": 2,
+      "invalid_progress": 0,
+      "ongoing_at_100": 440,
+      "records": 6772,
+      "region": "Region III"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 1,
+      "ongoing_at_100": 705,
+      "records": 5984,
+      "region": "Region IV-A"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 72,
+      "records": 2488,
+      "region": "Region IV-B"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 227,
+      "records": 1939,
+      "region": "Region IX"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 360,
+      "records": 3442,
+      "region": "Region V"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 1,
+      "ongoing_at_100": 184,
+      "records": 2788,
+      "region": "Region VI"
+    },
+    {
+      "completed_below_100": 1,
+      "invalid_progress": 0,
+      "ongoing_at_100": 283,
+      "records": 3469,
+      "region": "Region VII"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 563,
+      "records": 3682,
+      "region": "Region VIII"
+    },
+    {
+      "completed_below_100": 1,
+      "invalid_progress": 0,
+      "ongoing_at_100": 519,
+      "records": 3478,
+      "region": "Region X"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 343,
+      "records": 2380,
+      "region": "Region XI"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 128,
+      "records": 1957,
+      "region": "Region XII"
+    },
+    {
+      "completed_below_100": 0,
+      "invalid_progress": 0,
+      "ongoing_at_100": 83,
+      "records": 2093,
+      "region": "Region XIII"
+    }
+  ],
+  "title_labels": {
+    "completed_below_100": {
+      "both": 0,
+      "package": 0,
+      "phase": 2
+    },
+    "ongoing_at_100": {
+      "both": 9,
+      "package": 228,
+      "phase": 303
+    }
+  },
+  "totals": {
+    "completed_below_100": 7,
+    "invalid_progress": 2,
+    "ongoing_at_100": 5744,
+    "records": 56887
+  },
+  "years": [
+    {
+      "completed_below_100": 2,
+      "fiscal_year": "2024",
+      "invalid_progress": 1,
+      "ongoing_at_100": 2868,
+      "records": 30569
+    },
+    {
+      "completed_below_100": 5,
+      "fiscal_year": "2025",
+      "invalid_progress": 1,
+      "ongoing_at_100": 2876,
+      "records": 26051
+    },
+    {
+      "completed_below_100": 0,
+      "fiscal_year": "2026",
+      "invalid_progress": 0,
+      "ongoing_at_100": 0,
+      "records": 267
+    }
+  ]
+}

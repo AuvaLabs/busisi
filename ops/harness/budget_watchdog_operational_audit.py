@@ -16,6 +16,7 @@ from engine.budget_watchdog.operations_audit import (
     OperationalFacts,
     audit_operational_facts,
 )
+from engine.budget_watchdog.project_image_queue import publication_status_counts
 from engine.budget_watchdog.source_status_bundle import build_source_status_sql
 from ops.harness.budget_watchdog_facility_monitor import (
     DEFAULT_OUTPUT as FACILITY_OUTPUT,
@@ -79,10 +80,12 @@ def _integrity_pragma(*, full_integrity: bool) -> str:
 
 def _queue_facts(now: datetime, *, full_integrity: bool = False) -> tuple[dict[str, Any], bool]:
     with sqlite3.connect(QUEUE) as database:
+        database.execute("BEGIN")
         integrity = database.execute(_integrity_pragma(full_integrity=full_integrity)).fetchone()[0]
         statuses = dict(
             database.execute("SELECT status, COUNT(*) FROM image_tasks GROUP BY status").fetchall()
         )
+        publication_statuses = publication_status_counts(database)
         total = database.execute("SELECT COUNT(*) FROM image_tasks").fetchone()[0]
         latest = database.execute("SELECT MAX(updated_at) FROM image_tasks").fetchone()[0]
         expired = database.execute(
@@ -96,6 +99,7 @@ def _queue_facts(now: datetime, *, full_integrity: bool = False) -> tuple[dict[s
         "integrity": integrity,
         "total": total,
         "statuses": statuses,
+        "publication_statuses": publication_statuses,
         "expired_leases": expired,
         "latest_update": latest,
     }, integrity == "ok"
@@ -172,11 +176,22 @@ def _timer_facts() -> tuple[
         )
         commands.append(state_result)
         service_result = _run(
-            ["systemctl", "--user", "is-active", timer.removesuffix(".timer") + ".service"],
+            [
+                "systemctl",
+                "--user",
+                "show",
+                timer.removesuffix(".timer") + ".service",
+                "-p",
+                "ActiveState",
+                "--value",
+            ],
             cwd=ROOT,
         )
         commands.append(service_result)
-        if service_result["returncode"] == 0 and service_result["stdout"].strip() == "active":
+        if service_result["returncode"] == 0 and service_result["stdout"].strip() in {
+            "active",
+            "activating",
+        }:
             running.add(timer)
         row = by_name.get(timer, {})
         epoch_microseconds = row.get("next")
@@ -201,6 +216,21 @@ def _write_report(now: datetime, report: dict[str, Any]) -> Path:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     (OUTPUT / "latest.json").write_text(document, encoding="utf-8")
     return path
+
+
+def _senate_monitor() -> tuple[dict[str, Any], dict[str, Any] | None, Path]:
+    result = _run(
+        [
+            sys.executable,
+            "ops/harness/budget_watchdog_senate_monitor.py",
+            "--strict",
+            "--respect-backoff",
+        ],
+        cwd=ROOT,
+    )
+    path = ROOT / "data" / "budget_watchdog" / "senate-monitor" / "report.json"
+    report = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    return result, report, path
 
 
 def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
@@ -248,16 +278,7 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
         ],
         cwd=WORKER,
     )
-    senate = _run(
-        [sys.executable, "ops/harness/budget_watchdog_senate_monitor.py"],
-        cwd=ROOT,
-    )
-    senate_report_path = ROOT / "data" / "budget_watchdog" / "senate-monitor" / "report.json"
-    senate_report = (
-        json.loads(senate_report_path.read_text(encoding="utf-8"))
-        if senate_report_path.is_file()
-        else None
-    )
+    senate, senate_report, senate_report_path = _senate_monitor()
     live = (
         {
             "command": ["npm", "run", "verify:live"],
@@ -277,6 +298,7 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
     facts = OperationalFacts(
         queue_total=queue.get("total", 0),
         queue_statuses=queue.get("statuses", {}),
+        publication_statuses=queue.get("publication_statuses"),
         expired_leases=queue.get("expired_leases", 0),
         latest_queue_update=_parse_time(queue.get("latest_update")),
         release_completed=release["completed_contracts"],
@@ -338,6 +360,9 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
         "senate_monitor": {
             "code": senate["returncode"],
             "status": senate_report.get("status") if senate_report else "missing",
+            "monitor_state": senate_report.get("monitor_state") if senate_report else "missing",
+            "next_check_at": senate_report.get("next_check_at") if senate_report else None,
+            "alert_reason": senate_report.get("alert_reason") if senate_report else None,
             "freshness_state": (
                 senate_report.get("freshness_state") if senate_report else "unknown"
             ),
