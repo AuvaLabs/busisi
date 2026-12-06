@@ -1,16 +1,20 @@
 from __future__ import annotations
 
+import json
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from engine.budget_watchdog import project_image_queue as queue_module
+from engine.budget_watchdog.project_image_bundle import build_project_image_bundle
 from engine.budget_watchdog.project_image_queue import (
     ImageCoverageQueue,
     ImageCoverageSeed,
     create_image_coverage_queue,
 )
+from engine.budget_watchdog.project_image_release import finalize_coverage_release
 from engine.budget_watchdog.project_images import (
     ImageInspection,
     ProjectImageCoverage,
@@ -303,8 +307,11 @@ def test_queue_rechecks_a_conflict_once_after_a_cooling_period(tmp_path: Path) -
     assert queue.requeue_count_conflicts(now=NOW + timedelta(hours=23)) == 0
     assert queue.requeue_count_conflicts(now=NOW + timedelta(hours=25)) == 1
     held_coverage, held_images = queue.publication_records()
-    assert held_coverage == ()
-    assert held_images == ()
+    assert held_coverage[0].state == "count_conflict"
+    assert held_coverage[0].checked_at == NOW.isoformat()
+    assert held_coverage[0].note == conflict.note
+    assert held_images[0].archive_key == "project-images/24HI0148/legacy-image.jpg"
+    assert queue.summary().status_counts == {"pending": 1, "retry": 1}
     retry = queue.claim_batch(limit=1, now=NOW + timedelta(hours=25), lease_seconds=60)[0]
     assert retry.contract_id == task.contract_id
     queue.record_evidence(
@@ -325,6 +332,116 @@ def test_queue_rechecks_a_conflict_once_after_a_cooling_period(tmp_path: Path) -
     assert queue.outcome_counts()["source_count_mismatch"] == 1
     _, refreshed_images = queue.publication_records()
     assert refreshed_images[0].archive_key == "project-images/24HI0148/legacy-image.jpg"
+
+
+def test_failed_recheck_preserves_previous_conflict_in_release_snapshot(tmp_path: Path) -> None:
+    queue = _queue(tmp_path)
+    task, new_task = queue.claim_batch(limit=2, now=NOW, lease_seconds=60)
+    conflict = ProjectImageCoverage(
+        contract_id=task.contract_id,
+        summary_count=2,
+        endpoint_count=1,
+        has_images=True,
+        state="count_conflict",
+        detail_sha256="a" * 64,
+        list_sha256="b" * 64,
+        note="The project summary and image list disagree.",
+    )
+    image = (_record(), _inspection(), "project-images/24HI0148/image.jpg", "/archive/image")
+    queue.record_evidence(task.contract_id, conflict, (image,), now=NOW)
+    queue.record_failure(
+        new_task.contract_id,
+        status="blocked",
+        reason_code="source_access_denied",
+        reason_stage="media",
+        note="First request denied.",
+        now=NOW,
+    )
+    recheck_at = NOW + timedelta(hours=25)
+    assert queue.requeue_count_conflicts(now=recheck_at) == 1
+    leased = queue.claim_batch(limit=1, now=recheck_at, lease_seconds=60)[0]
+    assert leased.contract_id == task.contract_id
+    assert leased.status == "retry"
+    assert queue.publication_snapshot().summary.status_counts == {
+        "blocked": 1,
+        "count_conflict": 1,
+    }
+    queue.record_failure(
+        task.contract_id,
+        status="blocked",
+        reason_code="source_access_denied",
+        reason_stage="media",
+        note="Recheck denied.",
+        now=recheck_at,
+    )
+
+    result = queue.publication_snapshot()
+    assert result.summary.status_counts == {"blocked": 1, "count_conflict": 1}
+    with sqlite3.connect(tmp_path / "queue.sqlite3") as database:
+        assert queue_module.publication_status_counts(database) == result.summary.status_counts
+    assert queue.summary().status_counts == {"blocked": 2}
+    assert queue.outcome_counts() == {"source_access_denied": 2}
+    assert len(result.coverage) == len(result.images) == 1
+    assert result.coverage[0].state == "count_conflict"
+    assert result.coverage[0].note == conflict.note
+    assert result.coverage[0].checked_at == NOW.isoformat()
+
+    recovery = recheck_at + timedelta(days=31)
+    assert queue.requeue_recoverable_blocked(now=recovery) == 2
+    assert (
+        queue.claim_batch(limit=1, now=recovery, lease_seconds=60)[0].contract_id
+        == task.contract_id
+    )
+    queue.record_evidence(task.contract_id, _coverage(), (image,), now=recovery)
+    result = queue.publication_snapshot()
+    assert result.summary.status_counts == {"retry": 1, "verified_exact": 1}
+    assert result.coverage[0].state == "verified_exact"
+    assert result.coverage[0].checked_at == recovery.isoformat()
+
+
+def test_release_during_conflict_recheck_keeps_evidence_date_and_counts(tmp_path: Path) -> None:
+    queue = _queue(tmp_path)
+    task = queue.claim_batch(limit=1, now=NOW, lease_seconds=60)[0]
+    coverage = ProjectImageCoverage(
+        contract_id=task.contract_id,
+        summary_count=1,
+        endpoint_count=0,
+        has_images=True,
+        state="count_conflict",
+        detail_sha256="a" * 64,
+        list_sha256="b" * 64,
+        note="The project summary and image list disagree.",
+    )
+    queue.record_evidence(task.contract_id, coverage, (), now=NOW)
+    previous = tmp_path / "previous"
+    build_project_image_bundle((coverage,), (), NOW.isoformat(), previous)
+    manifest = json.loads((previous / "manifest.json").read_text(encoding="utf-8"))
+
+    recheck_at = NOW + timedelta(hours=25)
+    assert queue.requeue_count_conflicts(now=recheck_at) == 1
+    snapshot = queue.publication_snapshot()
+    candidate = tmp_path / "candidate"
+    build_project_image_bundle(
+        snapshot.coverage,
+        snapshot.images,
+        recheck_at.isoformat(),
+        candidate,
+        previous_manifest=manifest,
+    )
+    release = finalize_coverage_release(
+        candidate,
+        summary=snapshot.summary,
+        source_sha256="e" * 64,
+        released_at=recheck_at,
+        previous_manifest=manifest,
+    )
+
+    assert release.completed_contracts == release.conflict_contracts == 1
+    assert release.retry_contracts == release.verified_exact_contracts == 0
+    assert release.pending_contracts == 1
+    first_statement = (candidate / "project-images.sql").read_text().splitlines()[2]
+    assert NOW.isoformat() in first_statement
+    assert recheck_at.isoformat() not in first_statement
 
 
 def test_queue_rechecks_recoverable_failures_with_reason_specific_backoff(

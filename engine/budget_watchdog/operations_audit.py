@@ -29,6 +29,7 @@ class OperationalFacts:
     queue_checked: bool = True
     pipeline_busy: bool = False
     running_timers: frozenset[str] = frozenset()
+    publication_statuses: dict[str, int] | None = None
 
 
 def _audit_queue(facts: OperationalFacts, now: datetime) -> list[str]:
@@ -41,8 +42,13 @@ def _audit_queue(facts: OperationalFacts, now: datetime) -> list[str]:
         issues.append("queue has expired in-progress leases")
     if facts.latest_queue_update is None or now - facts.latest_queue_update > _QUEUE_STALE_AFTER:
         issues.append("queue has not recorded progress within 36 hours")
+    publication_statuses = (
+        facts.queue_statuses if facts.publication_statuses is None else facts.publication_statuses
+    )
+    if sum(publication_statuses.values()) != facts.queue_total:
+        issues.append("publication evidence counts do not reconcile")
     completed = sum(
-        facts.queue_statuses.get(state, 0)
+        publication_statuses.get(state, 0)
         for state in ("verified_exact", "no_images", "count_conflict")
     )
     if facts.release_completed > completed:

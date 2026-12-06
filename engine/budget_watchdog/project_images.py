@@ -44,6 +44,7 @@ class ProjectImageCoverage:
     detail_sha256: str
     list_sha256: str
     note: str
+    checked_at: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

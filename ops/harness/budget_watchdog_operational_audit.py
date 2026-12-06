@@ -16,6 +16,7 @@ from engine.budget_watchdog.operations_audit import (
     OperationalFacts,
     audit_operational_facts,
 )
+from engine.budget_watchdog.project_image_queue import publication_status_counts
 from engine.budget_watchdog.source_status_bundle import build_source_status_sql
 from ops.harness.budget_watchdog_facility_monitor import (
     DEFAULT_OUTPUT as FACILITY_OUTPUT,
@@ -79,10 +80,12 @@ def _integrity_pragma(*, full_integrity: bool) -> str:
 
 def _queue_facts(now: datetime, *, full_integrity: bool = False) -> tuple[dict[str, Any], bool]:
     with sqlite3.connect(QUEUE) as database:
+        database.execute("BEGIN")
         integrity = database.execute(_integrity_pragma(full_integrity=full_integrity)).fetchone()[0]
         statuses = dict(
             database.execute("SELECT status, COUNT(*) FROM image_tasks GROUP BY status").fetchall()
         )
+        publication_statuses = publication_status_counts(database)
         total = database.execute("SELECT COUNT(*) FROM image_tasks").fetchone()[0]
         latest = database.execute("SELECT MAX(updated_at) FROM image_tasks").fetchone()[0]
         expired = database.execute(
@@ -96,6 +99,7 @@ def _queue_facts(now: datetime, *, full_integrity: bool = False) -> tuple[dict[s
         "integrity": integrity,
         "total": total,
         "statuses": statuses,
+        "publication_statuses": publication_statuses,
         "expired_leases": expired,
         "latest_update": latest,
     }, integrity == "ok"
@@ -172,11 +176,22 @@ def _timer_facts() -> tuple[
         )
         commands.append(state_result)
         service_result = _run(
-            ["systemctl", "--user", "is-active", timer.removesuffix(".timer") + ".service"],
+            [
+                "systemctl",
+                "--user",
+                "show",
+                timer.removesuffix(".timer") + ".service",
+                "-p",
+                "ActiveState",
+                "--value",
+            ],
             cwd=ROOT,
         )
         commands.append(service_result)
-        if service_result["returncode"] == 0 and service_result["stdout"].strip() == "active":
+        if service_result["returncode"] == 0 and service_result["stdout"].strip() in {
+            "active",
+            "activating",
+        }:
             running.add(timer)
         row = by_name.get(timer, {})
         epoch_microseconds = row.get("next")
@@ -277,6 +292,7 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
     facts = OperationalFacts(
         queue_total=queue.get("total", 0),
         queue_statuses=queue.get("statuses", {}),
+        publication_statuses=queue.get("publication_statuses"),
         expired_leases=queue.get("expired_leases", 0),
         latest_queue_update=_parse_time(queue.get("latest_update")),
         release_completed=release["completed_contracts"],

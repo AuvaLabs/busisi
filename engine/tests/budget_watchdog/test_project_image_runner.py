@@ -3,8 +3,12 @@ from __future__ import annotations
 import json
 import threading
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
+
+import pytest
 
 from engine.budget_watchdog.acquisition import AcquisitionError
 from engine.budget_watchdog.archive import Acquisition, ArtifactArchive
@@ -253,6 +257,40 @@ def test_runner_does_not_halt_all_coverage_for_one_forbidden_image(tmp_path: Pat
     assert result.blocked == 1
     assert result.controller_failures == 0
     assert queue.outcome_counts() == {"source_access_denied": 1}
+
+
+@pytest.mark.parametrize(
+    ("payload", "blocked"),
+    [
+        (b"<html>Request unsuccessful. Incapsula incident ID: 123-456</html>", True),
+        (b"<html>Unexpected application response</html>", False),
+    ],
+)
+def test_runner_distinguishes_access_denied_pages_from_invalid_media(
+    tmp_path: Path, payload: bytes, blocked: bool
+) -> None:
+    class HtmlMediaFetcher(FakeFetcher):
+        def fetch(self, source_id: str, path: str, *, retrieved_at: datetime) -> Acquisition:
+            result = super().fetch(source_id, path, retrieved_at=retrieved_at)
+            return replace(result, payload=payload, media_type="text/html")
+
+    queue = _queue(tmp_path)
+    archive_path = tmp_path / "archive"
+    result = ProjectImageRunner(
+        queue=queue,
+        archive=ArtifactArchive(archive_path),
+        metadata_fetcher=FakeFetcher(),
+        image_fetcher=HtmlMediaFetcher(),
+    ).run_batch(limit=1, now=NOW)
+
+    assert result.verified_exact == result.images_archived == 0
+    assert result.blocked == int(blocked)
+    assert result.retry == int(not blocked)
+    assert result.controller_failures == int(not blocked)
+    assert queue.outcome_counts() == {
+        "source_access_denied" if blocked else "evidence_validation": 1
+    }
+    assert (archive_path / "blobs" / sha256(payload).hexdigest()).read_bytes() == payload
 
 
 def test_runner_quarantines_distinct_records_with_duplicate_image_bytes(tmp_path: Path) -> None:
