@@ -36,6 +36,27 @@ counts, source identity and limitations are published to D1. Every contract
 has a human-readable drill-down. Review decisions and the mutable queue remain
 local.
 
+The project-type explorer groups the same 56,887 saved DPWH records by the
+words stated in each project title and source category. It keeps physical type,
+public purpose, work type, and named funding program separate, allows one
+project to carry several supported labels, and leaves unclear records without a
+guessed type. Every result opens the full contract record and explains whether
+its labels came from the project title, source category, or both.
+
+The community needs explorer at `/needs/` adds official 2024 PSA population
+and household context for 43,768 geographic rows, including 42,011 barangays.
+It keeps the PSA geographic code, date and source table for every row. The
+national population count is shown separately from the 18-region sum because
+the official tables differ by 1,708 people. The difference is not assigned to
+any place. Population context is not a red flag and does not change the
+integrity score for a project or contractor. A separate automatic check now
+tries the official 2023 city and municipal poverty spreadsheet every six hours.
+The public status at `/api/v1/poverty-status` shows whether the complete file
+was available and how many of the expected 1,611 rows passed. The current
+download is blocked by the publisher, so no poverty values are published.
+Public CBMS totals remain a separate future layer and will not be published
+until reusable aggregate tables and geographic coverage pass the same checks.
+
 The public review desk ranks stage changes, groups monetary movement by region,
 office, program or dataset, identifies conservative cross-year project-family
 candidates, and exports source-linked CSV evidence.
@@ -77,7 +98,10 @@ work currently examines multipurpose-building records at
 changes at `/research/fy2027-nep-house-changes/`. A separate concentration
 investigation at `/research/fy2027-change-concentration/` groups the same
 authenticated comparison by recorded program, region, office and dataset
-labels without inferring political responsibility or wrongdoing.
+labels without inferring political responsibility or wrongdoing. The first
+question-led weekly article at `/research/fy2027-health-facility-changes/`
+compares 746 health-facility rows and explains the ₱4.45 billion net document
+difference without presenting it as a final budget cut, release or payment.
 
 The multipurpose-building investigation now reconciles ₱88.79 billion in the
 active pipeline and ₱129.78 billion across all classified FY2024 to FY2026
@@ -112,6 +136,11 @@ update or an editorial expansion. Research ideas, evidence gaps and production
 readiness remain in the ignored private queue under
 `data/budget_watchdog/research-editor/`; only completed editorial packages are
 available for downstream consumption.
+
+The editorial target is one complete research article per week. A second short
+update is optional when a checked package is already ready. Missing evidence
+delays publication instead of triggering a filler article, so the schedule does
+not weaken the source and review requirements.
 
 The public update feed at `/feeds/updates.xml` and `/api/v1/alerts` reports
 checked source status, gated coverage releases, newly checked contract evidence
@@ -294,12 +323,20 @@ The Senate catalogue workflow wakes every 30 minutes and is also called by the
 data host's six-hour operational audit. It makes a source request only when the
 persisted retry time is due. It preserves bounded source responses and their
 hashes, recognizes Cloudflare challenge variants, and does not rapidly retry an
-interactive challenge. Persistent source health uses 30-minute, two-hour and
-six-hour retry intervals. A failed check is degraded for up to 24 hours after a
-successful check and stale after that. Drift and stale source health fail the
-strict workflow. A temporary degraded check retains the last verified baseline
-without replacing it. The monitor never updates the reviewed baseline
-automatically.
+interactive challenge. If the primary rendered page is challenged, it checks
+the official lowercase page alias through the same bounded secondary reader.
+Persistent source health uses 30-minute, two-hour and six-hour retry intervals.
+A failed check is degraded for up to 24 hours after a successful check and
+stale after that. Drift and stale source health fail the strict workflow. A
+temporary degraded check retains the last verified baseline without replacing
+it. The monitor never updates the reviewed baseline automatically.
+
+Committee Report No. 131 is an explicit FY2027 watch target. The public
+committee endpoint remains in `awaiting_official_document` state until an
+official Senate file and its complete project schedules are available. The
+builder refuses news-only amounts, floating-point money, incomplete controls,
+and uncertain links. The existing catalogue monitor still raises a review stop
+for any new Senate document instead of accepting it automatically.
 
 The source drift monitor independently checks the BetterGov GAA, DPWH and
 PhilGEPS revisions, the DBM allotment-release catalogue, the district roster and
@@ -308,8 +345,11 @@ archived and reported, but never replace a reviewed publication automatically.
 The public `/coverage/` page exposes the latest result and its known discovery
 limits. The local operational audit also verifies queue integrity, lease age,
 publication markers, timer health and the complete live production contract.
-COA catalogue discovery remains an explicit manual coverage limit because the
-official catalogue blocks unattended acquisition.
+The data host remains blocked by the COA site's security layer, so catalogue
+discovery remains a reviewed coverage step. Busisi now uses a bounded
+Cloudflare-edge download path for known official files. Five report PDFs are
+saved with verified hashes and page counts; new reports are not published
+until their identity and source bytes pass the same review.
 
 PCAB record-count reductions require a row-level transition review between two
 archived, hash-verified official snapshots. The review permits removal only for
@@ -320,12 +360,29 @@ grid omission is then checked by record ID, contractor name, license number,
 status and validity date on every run. Changed rows and reviewed hashes are
 recorded before the floor can be changed.
 
+The 17 November 2026 transition review compared the last passing 18,657-row
+official response with the 18,604-row response that crossed the prior floor.
+It found 81 removed licenses whose stated validity dates had passed, 28 new
+records, no removed active license and no changed retained row. The reviewed
+floor is now 18,576. The 12 valid licenses already absent from the grid remain
+checked through their exact official detail pages on every run.
+
+The 21 November 2026 review compared the next 18,560-row response with the
+previously accepted response. It found 177 expired removals, 138 additions,
+five active licenses omitted from the grid and one renewed retained record.
+Official detail pages confirmed all six identities and current validity. The
+reviewed floor is now 18,422 rows, with 18 exact detail-page checks. See
+`docs/data-snapshots/2026-11-21-pcab-source-review.md`.
+
 The project-image evidence queue runs every six hours. Each cycle starts with a
 25-contract canary, continues in 100-contract chunks and processes at most
 1,000 contracts with four workers paced to two requests per second per source
 host. Eight healthy cycles raise the limit to 2,000. Repeated rate limits or a
-retryable failure ratio above 10 percent stop the cycle and reduce its next
-workload.
+source-health failure ratio above 10 percent stop the cycle and reduce its next
+workload. The safety count includes rate limits, metadata access failures,
+server failures, network failures and invalid responses. A missing record or an
+access-denied individual image is recorded as a coverage gap without falsely
+declaring the whole metadata source unhealthy.
 Pending work is ordered by disclosed priority factors: an existing reviewed
 dossier, source image availability, project value, a stated joint venture,
 repeated contractor activity, deterministic evidence questions and qualifying
@@ -336,6 +393,14 @@ Every successful record still requires archived source bytes, detail-to-list
 count reconciliation, JPEG inspection and a gated D1 release. The bulk project
 feed is used only for discovery because it does not provide the exact image-list
 count needed for this evidence contract.
+
+The private queue records a stable reason code and source stage for every final
+or failed check. A source-count conflict receives one delayed second look after
+24 hours. A blocked rate-limit, server or network condition can be checked
+again after seven days. Access-denied records wait 30 days because repeated
+checks rarely produce new evidence. Permanent missing records and invalid
+evidence remain held until the source or validation rule changes. When no task
+is due, the cycle keeps the current release and skips an unchanged D1 upload.
 
 The local acquisition retry timer runs one bounded batch daily. It accepts only
 registered official DPWH HTTPS origins, archives successful source bytes, uses

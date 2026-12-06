@@ -29,6 +29,7 @@ import {
   getBudgetCycleSummary,
   queryBudgetCycleDocuments,
 } from './budget-cycle-query.js';
+import { getSenateCommitteeRelease } from './senate-committee-query.js';
 import { getCoaSummary, queryCoaReports } from './coa-query.js';
 import { getProcurementSummary, queryProcurementRecords } from './procurement-query.js';
 import { getAcquisitionCoverage } from './acquisition-coverage-query.js';
@@ -77,6 +78,17 @@ import { getFacility } from './facility-query.js';
 import { getFacilityRegistryStatus } from './facility-status-query.js';
 import { parsePlaceQuery, queryPlaces } from './place-query.js';
 import {
+  getCommunityNeedsSummary,
+  parseCommunityNeedsQuery,
+  queryCommunityNeeds,
+} from './community-needs-query.js';
+import { getPovertyStatus } from './poverty-status-query.js';
+import {
+  getProjectTypeSummary,
+  parseProjectTypeQuery,
+  queryProjectTypes,
+} from './project-type-query.js';
+import {
   getAccountabilitySummary,
   getContractorAccountability,
   queryAccountabilityEvents,
@@ -84,6 +96,7 @@ import {
 import { getAlertFeed } from './alerts-query.js';
 import {
   fy2027ChangeConcentrationRelease,
+  fy2027HealthFacilityChangesRelease,
   fy2027StageChangesRelease,
   multipurposeBuildingsRelease,
   researchCatalogue,
@@ -102,8 +115,12 @@ const API_CATALOGUE = Object.freeze([
   { path: '/api/v1/contracts', description: 'Contract and project evidence' },
   { path: '/api/v1/contractors', description: 'Recorded contractor activity' },
   { path: '/api/v1/places', description: 'Projects grouped by recorded place label' },
+  { path: '/api/v1/community-needs', description: 'Official PSA population context by place' },
+  { path: '/api/v1/poverty-status', description: 'Official PSA poverty spreadsheet check status' },
+  { path: '/api/v1/project-types', description: 'Projects grouped by type, purpose, and work' },
   { path: '/api/v1/integrity-signals', description: 'Deterministic questions to check' },
   { path: '/api/v1/changes', description: 'FY2027 budget-stage comparisons' },
+  { path: '/api/v1/senate-committee', description: 'FY2027 Senate committee-stage status' },
   { path: '/api/v1/agency-budgets', description: 'Appropriation-head comparisons' },
   { path: '/api/v1/allotment-releases', description: 'Official DBM allotment releases' },
   { path: '/api/v1/questions', description: 'Supported public evidence questions' },
@@ -179,6 +196,49 @@ const apiResponse = async (request, environment, url) => {
       data: records,
     });
   }
+  if (url.pathname === '/api/v1/community-needs-summary') {
+    return jsonResponse({ data: await getCommunityNeedsSummary(environment.DB) });
+  }
+  if (url.pathname === '/api/v1/poverty-status') {
+    return jsonResponse({
+      meta: { review_scope: 'official_psa_2023_local_poverty_source' },
+      data: await getPovertyStatus(environment.DB),
+    });
+  }
+  if (url.pathname === '/api/v1/community-needs') {
+    const query = parseCommunityNeedsQuery(url);
+    const records = await queryCommunityNeeds(environment.DB, query);
+    return jsonResponse({
+      meta: {
+        count: records.length,
+        level: query.level,
+        review_scope: 'official_psa_2024_population_context',
+        boundary: 'Population is context for public spending questions, not a red flag or finding.',
+      },
+      data: records,
+    });
+  }
+  if (url.pathname === '/api/v1/project-types/summary') {
+    return jsonResponse({
+      meta: { review_scope: 'rule_classified_dpwh_project_records' },
+      data: await getProjectTypeSummary(environment.DB),
+    });
+  }
+  if (url.pathname === '/api/v1/project-types') {
+    const query = parseProjectTypeQuery(url);
+    const page = await queryProjectTypes(environment.DB, query);
+    return jsonResponse({
+      meta: {
+        total: page.total,
+        count: page.records.length,
+        limit: query.limit,
+        next_cursor: page.nextCursor,
+        review_scope: 'rule_classified_dpwh_project_records',
+        boundary: 'Tags describe source text. One project can have several tags.',
+      },
+      data: page.records,
+    });
+  }
   if (url.pathname === '/api/v1/stats') {
     return jsonResponse({ data: await getExplorerStats(environment.DB) });
   }
@@ -248,6 +308,16 @@ const apiResponse = async (request, environment, url) => {
         review_scope: 'published_fy2027_project_list_concentration',
       },
       data: fy2027ChangeConcentrationRelease,
+    });
+  }
+  if (url.pathname === '/api/v1/research/fy2027-health-facility-changes') {
+    return jsonResponse({
+      meta: {
+        story_id: fy2027HealthFacilityChangesRelease.manifest.story_id,
+        version: fy2027HealthFacilityChangesRelease.manifest.version,
+        review_scope: 'published_fy2027_health_facility_project_list_comparison',
+      },
+      data: fy2027HealthFacilityChangesRelease,
     });
   }
   if (url.pathname === '/api/v1/public-services-summary') {
@@ -343,6 +413,16 @@ const apiResponse = async (request, environment, url) => {
         review_scope: 'source_separated_budget_cycle_catalogue',
       },
       data: records,
+    });
+  }
+  if (url.pathname === '/api/v1/senate-committee') {
+    return jsonResponse({
+      meta: {
+        review_scope: 'official_senate_committee_changes',
+        boundary: 'A committee-stage change is not the final enacted budget.',
+        displayed_changes_limit: 100,
+      },
+      data: await getSenateCommitteeRelease(environment.DB),
     });
   }
   if (url.pathname === '/api/v1/coa-summary') {

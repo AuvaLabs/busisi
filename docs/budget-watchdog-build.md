@@ -130,7 +130,7 @@ As of 2026-11-07:
   the bill's printed ₱4.606066495 trillion control. Automatic Appropriations
   remain not applicable to the House bill comparison, not zero.
 - The FY2026 allotment-release ledger publishes 96 official DBM rows as of
-  30 September 2026: 36 departments, 47 attached agencies or subunits, and 13
+  31 October 2026: 36 departments, 47 attached agencies or subunits, and 13
   Special Purpose Funds. The retained workbook is SHA-256 pinned, its
   thousand-peso values are normalized to integer centavos, and both current
   GAA and all-source program, release and balance controls reconcile exactly.
@@ -147,6 +147,12 @@ As of 2026-11-07:
   from 56,887 archived DPWH delivery records. These include source-field
   contradictions, amount questions, coordinate reuse and coverage gaps. They
   are review leads, not findings of wrongdoing.
+- The project-type explorer applies versioned, deterministic phrase rules to
+  project titles and source categories. Rule version 1 produces 205,101
+  overlapping labels for 56,372 of 56,887 records. The remaining 515 records
+  stay searchable without a guessed type. Labels are split into physical type,
+  public purpose, work type and named funding program, and every result opens
+  the complete contract record.
 - Contractor activity covers 4,297 identities after explicit slash-delimited
   joint ventures are split into their recorded parties. It provides separate
   rankings by project count and associated project budget. Joint-project
@@ -291,13 +297,21 @@ research package.
 queue every six hours. It uses a 25-contract canary, 100-contract chunks, four
 worker-local HTTP sessions and a shared two-request-per-second host limiter.
 The adaptive controller begins at 1,000 contracts per cycle, ramps to 2,000
-after eight healthy cycles, and reduces work after retryable source failures.
-Two rate limits or a retryable failure ratio above 10 percent halt the cycle
-before publication. Permanent HTTP access failures are recorded as blocked
-coverage gaps rather than repeatedly requested.
+after eight healthy cycles, and reduces work after source-health failures. Two
+rate limits or a source-health failure ratio above 10 percent halt the cycle
+before publication. Metadata access, server, network and validation failures
+count against that limit. Missing records and inaccessible individual media are
+recorded without treating the entire metadata source as unavailable.
 The queue selection is deterministic and mixes fiscal years and source image
 hints. Publication remains limited to reconciled metadata and inspected JPEG
 artifacts; conflicts remain quarantined.
+A private outcome table records a reason code and whether the failure happened
+while reading metadata, downloading media or validating evidence. Count
+conflicts receive one delayed recheck after 24 hours. Rate-limit, server and
+network failures receive a bounded delayed check after seven days.
+Access-denied records wait 30 days. Permanent absence and invalid evidence
+remain held. A cycle with no due task reuses the current release and skips an
+unchanged D1 upload.
 `npm run check`
 enforces at least 95
 percent Worker line and function coverage and at least 90 percent branch
@@ -352,9 +366,19 @@ wakes every 30 minutes but requests the source only when its persisted retry
 time is due. The local operational audit supplies a second six-hour vantage. It
 stores the final response from each attempted path and treats an interactive
 challenge as a single failed observation instead of repeatedly requesting the
-same challenge page. Strict automation fails when the last successful check is
+same challenge page. A challenged primary render receives one bounded attempt
+through the official lowercase page alias before the source is marked
+unavailable. Strict automation fails when the last successful check is
 older than 24 hours or when catalogue drift is observed. No failure can rewrite
 the reviewed catalogue.
+
+The FY2027 committee-stage layer is separate from the NEP-to-House comparison.
+Its current state watches Committee Report No. 131 without publishing figures
+from press reports. A verified release requires an official Senate URL, the
+original file hash and size, page citations, integer-centavo values, and an
+exact match between every project row and each printed group total. A committee
+change is always labelled as a proposed stage change, not a final enacted
+amount. Uncertain project identity links are held back.
 
 The first stable local baseline and its limitations are recorded in
 `docs/data-snapshots/2026-11-02-budget-watchdog.md`.
