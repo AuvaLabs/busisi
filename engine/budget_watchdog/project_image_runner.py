@@ -50,6 +50,20 @@ class StagedAcquisitionError(AcquisitionError):
         self.stage = stage
 
 
+class MediaAccessDenied(AcquisitionError):
+    """The official media source returned a recognized access-denied HTML page."""
+
+    stage = "media"
+
+
+def _is_media_access_denied(image: Acquisition) -> bool:
+    media_type = image.media_type.partition(";")[0].strip().lower()
+    if media_type != "text/html":
+        return False
+    payload = image.payload.lower()
+    return b"request unsuccessful" in payload and b"incapsula incident id:" in payload
+
+
 @dataclass(frozen=True, slots=True)
 class FailureClassification:
     code: str
@@ -228,11 +242,11 @@ class ProjectImageRunner:
         acquired = []
         for record in records:
             source_id, path = project_image_acquisition_target(record.source_url)
-            image = self._fetch(
-                image_fetcher, source_id, path, now, stage="media"
-            )
-            inspection = inspect_jpeg(image.payload, image.media_type)
+            image = self._fetch(image_fetcher, source_id, path, now, stage="media")
             artifact = self._archive.store(image)
+            if _is_media_access_denied(image):
+                raise MediaAccessDenied("Official media returned an access-denied HTML page")
+            inspection = inspect_jpeg(image.payload, image.media_type)
             if inspection.sha256 != artifact.sha256:
                 raise ValueError("archived project image identity mismatch")
             acquired.append(
@@ -271,7 +285,7 @@ class ProjectImageRunner:
             raise StagedAcquisitionError(stage, exc) from exc
 
     def _failure_state(self, error: Exception, attempts: int) -> str:
-        if attempts >= self._max_attempts:
+        if attempts >= self._max_attempts or isinstance(error, MediaAccessDenied):
             return "blocked"
         if (
             isinstance(error, AcquisitionError)
@@ -282,10 +296,10 @@ class ProjectImageRunner:
 
     @staticmethod
     def _classify_failure(error: Exception) -> FailureClassification:
+        if isinstance(error, MediaAccessDenied):
+            return FailureClassification("source_access_denied", "source_failure", False)
         if not isinstance(error, AcquisitionError):
-            return FailureClassification(
-                "evidence_validation", "validation_failure", True
-            )
+            return FailureClassification("evidence_validation", "validation_failure", True)
         status = error.http_status
         if status == HTTP_TOO_MANY_REQUESTS:
             classification = ("source_rate_limited", "rate_limited", True)
@@ -307,12 +321,14 @@ class ProjectImageRunner:
 
     @staticmethod
     def _failure_stage(error: Exception) -> str:
-        if isinstance(error, StagedAcquisitionError):
+        if isinstance(error, (StagedAcquisitionError, MediaAccessDenied)):
             return error.stage
         return "evidence" if not isinstance(error, AcquisitionError) else "unknown"
 
     @staticmethod
     def _failure_note(error: Exception, state: str) -> str:
+        if isinstance(error, MediaAccessDenied):
+            return f"Official media returned an access-denied HTML page; task marked {state}."
         if isinstance(error, AcquisitionError):
             status = f" HTTP {error.http_status}" if error.http_status else ""
             stage = getattr(error, "stage", "source")

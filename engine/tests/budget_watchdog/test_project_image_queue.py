@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -376,6 +377,8 @@ def test_failed_recheck_preserves_previous_conflict_in_release_snapshot(tmp_path
 
     result = queue.publication_snapshot()
     assert result.summary.status_counts == {"blocked": 1, "count_conflict": 1}
+    with sqlite3.connect(tmp_path / "queue.sqlite3") as database:
+        assert queue_module.publication_status_counts(database) == result.summary.status_counts
     assert queue.summary().status_counts == {"blocked": 2}
     assert queue.outcome_counts() == {"source_access_denied": 2}
     assert len(result.coverage) == len(result.images) == 1

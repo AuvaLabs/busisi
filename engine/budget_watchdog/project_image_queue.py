@@ -73,18 +73,30 @@ _REQUEUE_BLOCKED_SQL = (
     "ORDER BY image_tasks.priority, image_tasks.contract_id LIMIT ?"
 )
 _LAST_RECHECKED_CONFLICT_SQL = """
-    SELECT attempts.contract_id, attempts.attempted_at, attempts.note
+    SELECT attempts.contract_id, attempts.attempted_at, attempts.note, saved.current_status
     FROM image_attempts AS attempts
     JOIN (
-        SELECT history.contract_id, MAX(history.attempt_id) AS attempt_id
+        SELECT history.contract_id, MAX(history.attempt_id) AS attempt_id,
+               tasks.status AS current_status
         FROM image_attempts AS history
         JOIN image_tasks AS tasks USING (contract_id)
         WHERE history.status = 'count_conflict'
           AND tasks.status NOT IN ('verified_exact', 'no_images', 'count_conflict')
           AND tasks.detail_sha256 IS NOT NULL AND tasks.list_sha256 IS NOT NULL
-        GROUP BY history.contract_id
+        GROUP BY history.contract_id, tasks.status
     ) AS saved USING (attempt_id)
 """
+
+
+def publication_status_counts(connection: sqlite3.Connection) -> dict[str, int]:
+    """Count the same retained evidence as the publication snapshot."""
+    counts = Counter(
+        dict(connection.execute("SELECT status, COUNT(*) FROM image_tasks GROUP BY status"))
+    )
+    for _, _, _, current_status in connection.execute(_LAST_RECHECKED_CONFLICT_SQL):
+        counts[current_status] -= 1
+        counts["count_conflict"] += 1
+    return dict(sorted((state, count) for state, count in counts.items() if count))
 
 
 def _connect(path: Path) -> sqlite3.Connection:
