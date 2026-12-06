@@ -140,3 +140,23 @@ def test_release_facts_reject_marker_without_archived_manifest(tmp_path, monkeyp
 
     with pytest.raises(ValueError, match="published release missing archived manifest: missing"):
         operational_audit._release_facts()
+
+
+def test_local_senate_monitor_respects_backoff_and_alerts(tmp_path, monkeypatch) -> None:
+    report_path = tmp_path / "data/budget_watchdog/senate-monitor/report.json"
+    report_path.parent.mkdir(parents=True)
+    report = {"monitor_state": "waiting_for_retry", "freshness_state": "stale"}
+    report_path.write_text(json.dumps(report))
+    observed = []
+
+    def run(command, *, cwd):
+        observed.extend(command)
+        return {"returncode": 0}
+
+    monkeypatch.setattr(operational_audit, "ROOT", tmp_path)
+    monkeypatch.setattr(operational_audit, "_run", run)
+    result, saved_report, path = operational_audit._senate_monitor()
+    assert observed[-2:] == ["--strict", "--respect-backoff"]
+    assert result["returncode"] == 0
+    assert saved_report == report
+    assert path == report_path

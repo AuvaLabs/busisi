@@ -218,6 +218,21 @@ def _write_report(now: datetime, report: dict[str, Any]) -> Path:
     return path
 
 
+def _senate_monitor() -> tuple[dict[str, Any], dict[str, Any] | None, Path]:
+    result = _run(
+        [
+            sys.executable,
+            "ops/harness/budget_watchdog_senate_monitor.py",
+            "--strict",
+            "--respect-backoff",
+        ],
+        cwd=ROOT,
+    )
+    path = ROOT / "data" / "budget_watchdog" / "senate-monitor" / "report.json"
+    report = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    return result, report, path
+
+
 def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
     now = datetime.now(UTC)
     source_report, source_code = run_monitor(DEFAULT_BASELINE, SOURCE_OUTPUT)
@@ -263,16 +278,7 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
         ],
         cwd=WORKER,
     )
-    senate = _run(
-        [sys.executable, "ops/harness/budget_watchdog_senate_monitor.py"],
-        cwd=ROOT,
-    )
-    senate_report_path = ROOT / "data" / "budget_watchdog" / "senate-monitor" / "report.json"
-    senate_report = (
-        json.loads(senate_report_path.read_text(encoding="utf-8"))
-        if senate_report_path.is_file()
-        else None
-    )
+    senate, senate_report, senate_report_path = _senate_monitor()
     live = (
         {
             "command": ["npm", "run", "verify:live"],
@@ -354,6 +360,9 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
         "senate_monitor": {
             "code": senate["returncode"],
             "status": senate_report.get("status") if senate_report else "missing",
+            "monitor_state": senate_report.get("monitor_state") if senate_report else "missing",
+            "next_check_at": senate_report.get("next_check_at") if senate_report else None,
+            "alert_reason": senate_report.get("alert_reason") if senate_report else None,
             "freshness_state": (
                 senate_report.get("freshness_state") if senate_report else "unknown"
             ),
