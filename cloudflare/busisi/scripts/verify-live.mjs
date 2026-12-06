@@ -1,7 +1,7 @@
 import { Resolver } from 'node:dns/promises';
 
 import { INDEX_NOW_KEY, SITE } from '../src/prelaunch-config.js';
-import { hasSafeFacilityRegistryState } from './verify-live-contract.mjs';
+import { fetchWithTransportRetry, hasSafeFacilityRegistryState } from './verify-live-contract.mjs';
 
 const publicOrigin = SITE.origin;
 const requestOrigin = process.env.BUSISI_ORIGIN ?? publicOrigin;
@@ -197,28 +197,16 @@ const fail = (message) => {
   throw new Error(message);
 };
 
-const request = async (path, options = {}) => {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
-  try {
-    return await fetch(`${requestOrigin}${path}`, {
-      redirect: 'manual',
-      ...options,
-      headers: {
-        Accept: '*/*',
-        'User-Agent': 'BusisiProductionMonitor/1.0 (+https://busisi.org/methodology/)',
-        ...(monitorToken ? { 'X-Busisi-Monitor-Token': monitorToken } : {}),
-        ...options.headers,
-      },
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (error?.name === 'AbortError') fail(`${path}: timed out after 15 seconds`);
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-  }
-};
+const request = (path, options = {}) => fetchWithTransportRetry(`${requestOrigin}${path}`, {
+  redirect: 'manual',
+  ...options,
+  headers: {
+    Accept: '*/*',
+    'User-Agent': 'BusisiProductionMonitor/1.0 (+https://busisi.org/methodology/)',
+    ...(monitorToken ? { 'X-Busisi-Monitor-Token': monitorToken } : {}),
+    ...options.headers,
+  },
+});
 
 const expectStatus = (response, status, path) => {
   if (response.status !== status) {
@@ -1576,7 +1564,7 @@ const verifyBoundaries = async () => {
   expectStatus(post, 405, 'POST /');
 
   if (requestOrigin === publicOrigin) {
-    const redirect = await fetch(`https://www.${expectedHost}/methodology/`, { redirect: 'manual' });
+    const redirect = await fetchWithTransportRetry(`https://www.${expectedHost}/methodology/`, { redirect: 'manual' });
     expectStatus(redirect, 301, 'www redirect');
     if (redirect.headers.get('location') !== `${publicOrigin}/methodology/`) {
       fail('www redirect: unexpected destination');
