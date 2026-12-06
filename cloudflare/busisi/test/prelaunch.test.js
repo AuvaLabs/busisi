@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import { communityNeedsBody } from '../src/community-needs-content.js';
 import worker from '../src/prelaunch.js';
 
 const fetchPath = (path, hostname = 'busisi.org') => worker.fetch(
@@ -16,11 +17,12 @@ const visibleText = (document) => document
   .replace(/\s+/g, ' ');
 
 const PUBLIC_LANGUAGE_ROUTES = [
-  '/', '/contractors/', '/places/', '/sources/', '/methodology/', '/explore/',
+  '/', '/projects/', '/contractors/', '/places/', '/needs/', '/sources/', '/methodology/', '/explore/',
   '/contracts/', '/signals/', '/integrity/', '/changes/', '/agencies/', '/releases/',
   '/sulit/', '/budget-trail/', '/research/', '/research/multipurpose-buildings/',
   '/research/multipurpose-buildings/evidence/', '/research/fy2027-nep-house-changes/',
-  '/research/fy2027-change-concentration/', '/research/releases/',
+  '/research/fy2027-change-concentration/', '/research/fy2027-health-facility-changes/',
+  '/research/releases/',
 ];
 
 const PUBLIC_JARGON = [
@@ -66,7 +68,8 @@ test('home publishes canonical prelaunch SEO without exposing records', async ()
   assert.match(document, /<meta property="og:image:width" content="1200">/);
   assert.match(document, /<meta property="og:image:height" content="630">/);
   assert.match(document, /<meta name="twitter:card" content="summary_large_image">/);
-  assert.match(document, /href="\/assets\/site-visual-v20\.css"/);
+  assert.match(document, /href="\/assets\/site-visual-v21\.css"/);
+  assert.match(document, /src="\/assets\/navigation-v1\.js"/);
   assert.match(document, /"@type":"WebSite"/);
   assert.match(document, /Philippine public project evidence/);
   assert.match(document, /independent, nonpartisan evidence desk for Philippine public projects/);
@@ -93,6 +96,8 @@ test('home provides task-led navigation and a data-led editorial masthead', asyn
   assert.match(document, /href="\/signals\/"/);
   assert.match(document, /href="\/sources\/"/);
   assert.match(document, /href="\/watch\/"/);
+  assert.match(document, /class="nav-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="primary-navigation"/);
+  assert.match(document, /<nav id="primary-navigation" class="primary-nav"/);
   assert.match(document, /class="home-ledger"/);
   assert.match(document, /aria-label="Current FY2027 budget evidence"/);
   assert.match(document, /Project rows compared<\/dt><dd>20,431/);
@@ -100,13 +105,69 @@ test('home provides task-led navigation and a data-led editorial masthead', asyn
   assert.match(document, /56,887/);
   assert.match(document, /Budget authority/);
   assert.match(document, /Payment and outcome/);
-  assert.match(document, /src="\/assets\/busisi-evidence-banner-v2\.webp"/);
+  assert.match(document, /class="home-hero-art"/);
+  assert.match(document, /src="\/assets\/busisi-civic-evidence-hero-v1\.webp"/);
+  assert.match(document, /Citizens following public project evidence across the Philippines/);
   assert.match(document, /href="\/assets\/busisi-icons-v1\.svg#delivery"/);
   assert.match(document, /href="\/assets\/busisi-icons-v1\.svg#contractors"/);
   assert.match(document, /href="\/assets\/busisi-icons-v1\.svg#investigate"/);
   assert.doesNotMatch(document, /busisi-masthead\.webp|Illustrative view/);
   assert.doesNotMatch(document, /class="utility-strip"/);
-  assert.equal((document.match(/data-nav-group=/g) ?? []).length, 7);
+  assert.equal((document.match(/data-nav-group=/g) ?? []).length, 8);
+});
+
+test('publishes a plain-language DPWH project type explorer', async () => {
+  const response = await fetchPath('/projects/');
+  const document = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(document, /Explore public works by what is being built/);
+  assert.match(document, /data-project-type-explorer/);
+  assert.match(document, /Project type/);
+  assert.match(document, /Type of work/);
+  assert.match(document, /Classification coverage/);
+  assert.match(document, /assets\/projects-v1\.js/);
+  assert.match(document, /"@type":"Dataset"/);
+  assert.doesNotMatch(document, /risk score|corrupt project/i);
+});
+
+test('publishes a plain-language community needs explorer shell', async () => {
+  const response = await fetchPath('/needs/');
+  const document = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(document, /What do communities need/);
+  assert.match(document, /2024 Census of Population/);
+  assert.match(document, /data-community-needs/);
+  assert.match(document, /assets\/community-needs-v1\.js/);
+  assert.match(document, /not a red flag or a verdict/);
+  assert.match(document, /Community-Based Monitoring System/);
+  assert.match(document, /Poverty estimates are not published yet/);
+  assert.match(document, /automatic check will try the official spreadsheet again/i);
+  assert.doesNotMatch(document, /household-level records/i);
+});
+
+test('explains validated and published poverty source states in plain language', () => {
+  const validated = communityNeedsBody({
+    source_state: 'validated',
+    publication_state: 'not_published',
+    expected_records: 1611,
+    validated_records: 1611,
+    next_check_at: 'not-a-date',
+    status_note: 'The official file passed every required check.',
+  });
+  assert.match(validated, /official spreadsheet passed its checks/i);
+  assert.match(validated, /1,611/);
+  assert.match(validated, /not-a-date/);
+
+  const published = communityNeedsBody({
+    source_state: 'validated',
+    publication_state: 'published',
+    expected_records: 1611,
+    validated_records: 1611,
+  });
+  assert.match(published, /Checked poverty estimates are available/);
+  assert.match(published, /Not scheduled yet/);
 });
 
 test('groups the footer into compact, readable navigation sections', async () => {
@@ -122,7 +183,7 @@ test('groups the footer into compact, readable navigation sections', async () =>
   assert.match(document, /class="footer-meta"/);
   assert.match(document, /class="footer-note"/);
   const footerNavigation = document.match(/<nav class="footer-nav"[\s\S]*?<\/nav>/)?.[0] ?? '';
-  assert.equal((footerNavigation.match(/<a href=/g) ?? []).length, 21);
+  assert.equal((footerNavigation.match(/<a href=/g) ?? []).length, 22);
   assert.doesNotMatch(footerNavigation, /href="\/api\//);
 });
 
@@ -134,6 +195,7 @@ test('publishes a research library and the multipurpose-building investigation',
   assert.match(libraryDocument, /href="\/research\/multipurpose-buildings\//);
   assert.match(libraryDocument, /href="\/research\/fy2027-nep-house-changes\//);
   assert.match(libraryDocument, /href="\/research\/fy2027-change-concentration\//);
+  assert.match(libraryDocument, /href="\/research\/fy2027-health-facility-changes\//);
   assert.match(libraryDocument, /href="\/research\/releases\//);
   assert.match(libraryDocument, /Data cutoff/);
 
@@ -224,12 +286,30 @@ test('publishes the FY2027 change-concentration investigation without political 
   assert.match(document, /"@type":"AnalysisNewsArticle"/);
 });
 
+test('publishes the FY2027 health-facility comparison with a clear evidence boundary', async () => {
+  const article = await fetchPath('/research/fy2027-health-facility-changes/');
+  const document = await article.text();
+  assert.equal(article.status, 200);
+  assert.match(document, /What changed in the FY2027 health-facility project list\?/);
+  assert.match(document, /The short answer/);
+  assert.match(document, /746/);
+  assert.match(document, /₱14\.47 billion/);
+  assert.match(document, /₱10\.02 billion/);
+  assert.match(document, /₱4\.45 billion lower/);
+  assert.match(document, /not (?:the )?final budget/i);
+  assert.match(document, /not proof of an insertion/i);
+  assert.match(document, /PHP 140,000 below/i);
+  assert.match(document, /fy2027-health-facility-changes\/v1\/manifest\.json/);
+  assert.match(document, /Where this information came from/);
+  assert.match(document, /"@type":"AnalysisNewsArticle"/);
+});
+
 test('publishes an explicit corrections and immutable release history', async () => {
   const response = await fetchPath('/research/releases/');
   const document = await response.text();
   assert.equal(response.status, 200);
   assert.match(document, /Corrections and release history/);
-  assert.match(document, /8 published packages/);
+  assert.match(document, /9 published packages/);
   assert.match(document, /No corrections have been filed/);
   assert.match(document, /Editorial expansion/);
   assert.match(document, /underlying calculations/);
@@ -246,6 +326,7 @@ test('research routes appear in discovery surfaces', async () => {
   assert.match(sitemapDocument, /\/research\/multipurpose-buildings\//);
   assert.match(sitemapDocument, /\/research\/fy2027-nep-house-changes\//);
   assert.match(sitemapDocument, /\/research\/fy2027-change-concentration\//);
+  assert.match(sitemapDocument, /\/research\/fy2027-health-facility-changes\//);
   assert.match(sitemapDocument, /\/research\/releases\//);
   assert.match(llmsDocument, /Research library/);
   assert.match(
@@ -256,6 +337,7 @@ test('research routes appear in discovery surfaces', async () => {
   assert.match(llmsDocument, /Multipurpose-building public-value evidence queue/);
   assert.match(llmsDocument, /fy2027-nep-house-changes\/v1\/editorial-package\.json/);
   assert.match(llmsDocument, /fy2027-change-concentration\/v1\/editorial-package\.json/);
+  assert.match(llmsDocument, /fy2027-health-facility-changes\/v1\/editorial-package\.json/);
   assert.match(llmsDocument, /data\/research\/release-history\.json/);
 });
 
@@ -300,11 +382,18 @@ test('publishes a machine-readable research release without a database binding',
   assert.equal(concentrationPayload.data.manifest.package_sha256, 'b2a09440ee641fd5f6693401e7f18ed0392b83451e0afd94361a8dc5d6f979ed');
   assert.equal(concentrationPayload.data.claims.find(({ id }) => id === 'concentration-changed-rows').value, 9283);
 
+  const health = await fetchPath('/api/v1/research/fy2027-health-facility-changes');
+  const healthPayload = await health.json();
+  assert.equal(health.status, 200);
+  assert.equal(healthPayload.data.manifest.package_sha256, 'e838364fcbb18436975f4de0c30379bd2a702abe7b13f6052fa645633a90ea9f');
+  assert.equal(healthPayload.data.claims.find(({ id }) => id === 'health-total-records').value, 746);
+  assert.equal(healthPayload.data.story.editorial_format, 'question-led-v1');
+
   const history = await fetchPath('/api/v1/research/history');
   const historyPayload = await history.json();
   assert.equal(history.status, 200);
-  assert.equal(historyPayload.data.release_count, 8);
-  assert.equal(historyPayload.data.story_count, 3);
+  assert.equal(historyPayload.data.release_count, 9);
+  assert.equal(historyPayload.data.story_count, 4);
   assert.equal(historyPayload.data.correction_count, 0);
 });
 
@@ -446,14 +535,14 @@ test('publishes the official FY2026 allotment-release ledger with spending bound
   const document = await response.text();
 
   assert.equal(response.status, 200);
-  assert.match(document, /See how much budget authority DBM had released by September/);
-  assert.match(document, /30 September 2026/);
+  assert.match(document, /See how much budget authority DBM had released by October/);
+  assert.match(document, /31 October 2026/);
   assert.match(document, /data-release-ledger/);
   assert.match(document, /src="\/assets\/releases-v1\.js"/);
   assert.match(document, /Allotment release is not payment/);
   assert.match(document, /not project-level/i);
   assert.match(document, /href="https:\/\/www\.dbm\.gov\.ph\/index\.php\?/);
-  assert.match(document, /05a902418e0a78339b82d71def04447eab44897b752d001343121bcbe6226aae/);
+  assert.match(document, /b051d737ce26f18fd138bb48c086b882a1e762688b0ae4efcf6a04bbae0054e6/);
   assert.doesNotMatch(document, /release proves? (?:a )?payment/i);
 });
 
@@ -465,8 +554,13 @@ test('publishes a budget trail without claiming missing Senate or GAA stages', a
   assert.match(document, /Follow the FY2027 budget through each published stage/);
   assert.match(document, /data-budget-cycle/);
   assert.match(document, /House bill, third reading/);
+  assert.match(document, /6 records/);
+  assert.match(document, /2 supporting fiscal records/);
   assert.match(document, /Senate committee stage/);
-  assert.match(document, /Not yet found/);
+  assert.match(document, /Committee Report No\. 131/);
+  assert.match(document, /official report and project schedules are not in Busisi yet/i);
+  assert.match(document, /What needs checking/);
+  assert.match(document, /What this does not prove/);
   assert.match(document, /A Senate-hosted document is not automatically a Senate-stage document/);
   assert.match(document, /src="\/assets\/budget-cycle-v1\.js"/);
 });
@@ -551,6 +645,7 @@ test('publishes machine-readable discovery files', async () => {
   assert.match(sitemapText, /<loc>https:\/\/busisi\.org\/budget-trail\/<\/loc>/);
   assert.match(sitemapText, /<loc>https:\/\/busisi\.org\/audit\/<\/loc>/);
   assert.match(sitemapText, /<loc>https:\/\/busisi\.org\/audit\/reports\/coa-oda-consolidated-2024\/<\/loc>/);
+  assert.match(sitemapText, /<loc>https:\/\/busisi\.org\/audit\/reports\/coa-oda-consolidated-2025\/<\/loc>/);
   assert.match(sitemapText, /<loc>https:\/\/busisi\.org\/integrity\/<\/loc>/);
   assert.match(sitemapText, /<loc>https:\/\/busisi\.org\/sulit\/<\/loc>/);
   assert.match(sitemapText, /<loc>https:\/\/busisi\.org\/questions\/<\/loc>/);
@@ -599,6 +694,7 @@ test('submits the allotment-release desk for search discovery', () => {
   assert.match(source, /'\/public-services\/'/);
   assert.match(source, /'\/contractors\/'/);
   assert.match(source, /'\/places\/'/);
+  assert.match(source, /'\/needs\/'/);
   assert.match(source, /'\/sources\/'/);
   assert.match(source, /'\/watch\/'/);
 });
@@ -615,12 +711,21 @@ test('public-services client renders API data without injecting HTML', () => {
 });
 
 test('ecosystem clients render API data without injecting HTML', () => {
-  for (const name of ['contractors-v1.js', 'places-v1.js']) {
+  for (const name of ['contractors-v1.js', 'places-v1.js', 'projects-v1.js']) {
     const source = readFileSync(new URL(`../public/assets/${name}`, import.meta.url), 'utf8');
     assert.match(source, /textContent/);
     assert.match(source, /encodeURIComponent|reader_url/);
     assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML/);
   }
+});
+
+test('community-needs client renders official counts without injecting HTML', () => {
+  const source = readFileSync(
+    new URL('../public/assets/community-needs-v1.js', import.meta.url), 'utf8',
+  );
+  assert.match(source, /\/api\/v1\/community-needs/);
+  assert.match(source, /textContent/);
+  assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML|risk score/i);
 });
 
 test('redirects www and returns a useful 404', async () => {
@@ -705,7 +810,7 @@ test('renders a reviewed evidence dossier when the publication database is bound
 });
 
 test('serves the accessible civic color system and safe method boundaries', async () => {
-  const css = await fetchPath('/assets/site-visual-v20.css');
+  const css = await fetchPath('/assets/site-visual-v21.css');
   const icon = await fetchPath('/assets/favicon.svg');
   const missingAsset = await fetchPath('/assets/missing.svg');
   const head = await worker.fetch(new Request('https://busisi.org/', { method: 'HEAD' }));
@@ -717,11 +822,11 @@ test('serves the accessible civic color system and safe method boundaries', asyn
   assert.match(cssText, /font-family:'Source Sans 3'/);
   assert.doesNotMatch(cssText, /Merriweather|Georgia|Times New Roman/i);
   assert.match(cssText, /--paper:#fff/);
-  assert.match(cssText, /--ink:#15191d/);
-  assert.match(cssText, /--accent:#17415f/);
-  assert.match(cssText, /--review:#8a4600/);
-  assert.match(cssText, /--signal-red:#982b25/);
-  assert.match(cssText, /--verified:#1f6547/);
+  assert.match(cssText, /--ink:#111820/);
+  assert.match(cssText, /--accent:#0b4f9f/);
+  assert.match(cssText, /--review:#9a5700/);
+  assert.match(cssText, /--signal-red:#a32824/);
+  assert.match(cssText, /--verified:#096547/);
   assert.match(cssText, /--text-xs:\.8125rem/);
   assert.match(cssText, /body\{[^}]*font-size:var\(--text-md\)[^}]*line-height:1\.6/);
   assert.match(cssText, /body:before\{display:none/);
@@ -738,6 +843,19 @@ test('serves the accessible civic color system and safe method boundaries', asyn
   assert.match(cssText, /\.section-icon/);
   assert.match(cssText, /\.budget-stage-line/);
   assert.match(cssText, /\.primary-nav/);
+  assert.match(
+    cssText,
+    /@media\(max-width:720px\)[\s\S]*\.nav-toggle\{[^}]*display:inline-flex/,
+  );
+  assert.match(cssText, /\.site-header\.nav-ready:not\(\.nav-open\) \.primary-nav\{[^}]*visibility:hidden/);
+  assert.match(cssText, /\.primary-nav a\{[^}]*min-height:48px/);
+  assert.match(cssText, /\.home-hero-art/);
+  assert.match(cssText, /\.home-visual/);
+  assert.match(
+    cssText,
+    /@media\(max-width:720px\)[\s\S]*\.preview-panels>a\{[^}]*min-height:0[^}]*padding:18px[^}]*display:grid/,
+  );
+  assert.match(cssText, /@media\(max-width:720px\)[\s\S]*\.preview-panels>a div\{[^}]*margin:12px 0 14px/);
   assert.match(cssText, /\.preview-panels>a>span[^}]*border-radius:0/);
   assert.match(await css.text(), /prefers-reduced-motion:reduce/);
   assert.match(icon.headers.get('content-type'), /^image\/svg\+xml/);
@@ -748,8 +866,8 @@ test('serves the accessible civic color system and safe method boundaries', asyn
 });
 
 test('keeps semantic text colors at WCAG AA contrast on white', async () => {
-  const cssText = await (await fetchPath('/assets/site-visual-v20.css')).text();
-  const token = (name) => cssText.match(new RegExp(`--${name}:(#[0-9a-f]{6})`))?.[1];
+  const cssText = await (await fetchPath('/assets/site-visual-v21.css')).text();
+  const token = (name) => [...cssText.matchAll(new RegExp(`--${name}:(#[0-9a-f]{6})`, 'g'))].at(-1)?.[1];
   const luminance = (hex) => {
     const channels = [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255);
     const linear = channels.map((value) => (
@@ -762,6 +880,15 @@ test('keeps semantic text colors at WCAG AA contrast on white', async () => {
   for (const name of ['ink', 'accent', 'review', 'signal-red', 'verified', 'muted']) {
     assert.ok(contrastOnWhite(token(name)) >= 4.5, `${name} must meet WCAG AA on white`);
   }
+});
+
+test('mobile navigation exposes an accessible open and close interaction', () => {
+  const script = readFileSync(new URL('../public/assets/navigation-v1.js', import.meta.url), 'utf8');
+
+  assert.match(script, /aria-expanded/);
+  assert.match(script, /nav-open/);
+  assert.match(script, /Escape/);
+  assert.match(script, /focus\(\)/);
 });
 
 test('passes self-hosted fonts through the static asset binding', async () => {
@@ -831,7 +958,7 @@ test('places the decorative budget evidence banner on the release ledger', async
   assert.match(document, /busisi-budget-evidence-banner-v2\.webp/);
   assert.match(document, /class="release-editorial-banner" aria-hidden="true"/);
   assert.match(document, /width="1600" height="534" alt=""/);
-  assert.match(document, /site-visual-v20\.css/);
+  assert.match(document, /site-visual-v21\.css/);
 });
 
 test('reader actions use human-readable evidence instead of raw JSON endpoints', () => {

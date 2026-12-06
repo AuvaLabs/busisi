@@ -32,6 +32,17 @@ import {
 import { parseContractIntelligenceQuery } from '../src/contract-intelligence-query.js';
 import { parseContractorProjectQuery } from '../src/contractor-activity-query.js';
 import { parsePlaceQuery, queryPlaces } from '../src/place-query.js';
+import {
+  getCommunityNeedsSummary,
+  parseCommunityNeedsQuery,
+  queryCommunityNeeds,
+} from '../src/community-needs-query.js';
+import { getPovertyStatus } from '../src/poverty-status-query.js';
+import {
+  getProjectTypeSummary,
+  parseProjectTypeQuery,
+  queryProjectTypes,
+} from '../src/project-type-query.js';
 import { parseAgencyQuery } from '../src/agency-budget-query.js';
 import { parseAllotmentReleaseQuery } from '../src/allotment-release-query.js';
 import { parseExplorerQuery } from '../src/explorer-query.js';
@@ -143,6 +154,18 @@ const facilitySourceResilienceMigrationPath = fileURLToPath(
 const contractorAccountabilityMigrationPath = fileURLToPath(
   new URL('../migrations/0029_contractor_accountability.sql', import.meta.url),
 );
+const projectClassificationMigrationPath = fileURLToPath(
+  new URL('../migrations/0031_project_classification.sql', import.meta.url),
+);
+const communityNeedsMigrationPath = fileURLToPath(
+  new URL('../migrations/0032_community_needs.sql', import.meta.url),
+);
+const communityPovertyMigrationPath = fileURLToPath(
+  new URL('../migrations/0033_community_poverty.sql', import.meta.url),
+);
+const senateCommitteeMigrationPath = fileURLToPath(
+  new URL('../migrations/0034_senate_committee_changes.sql', import.meta.url),
+);
 const awardMirrorBundlePath = fileURLToPath(
   new URL('../../../data/budget_watchdog/award-mirror-d1-bundle/contract-award-mirror.sql', import.meta.url),
 );
@@ -210,6 +233,10 @@ class LocalD1 {
     this.database.exec(readFileSync(facilityRegistryStatusMigrationPath, 'utf8'));
     this.database.exec(readFileSync(contractorAccountabilityMigrationPath, 'utf8'));
     this.database.exec(readFileSync(facilitySourceResilienceMigrationPath, 'utf8'));
+    this.database.exec(readFileSync(projectClassificationMigrationPath, 'utf8'));
+    this.database.exec(readFileSync(communityNeedsMigrationPath, 'utf8'));
+    this.database.exec(readFileSync(communityPovertyMigrationPath, 'utf8'));
+    this.database.exec(readFileSync(senateCommitteeMigrationPath, 'utf8'));
     this.database.exec(readFileSync(awardMirrorBundlePath, 'utf8'));
     this.database.exec(readFileSync(contractEvidenceBundlePath, 'utf8'));
     this.database.exec(readFileSync(acquisitionUniverseBundlePath, 'utf8'));
@@ -233,6 +260,30 @@ class LocalD1 {
          '', '', 'Cebu', 'Region VII', '', '', 0, '${'b'.repeat(64)}'),
         ('24NO0001', 2024, 'Roads', 'On-Going', '', '', '[]',
          '', '', 'Quezon 1st DEO', 'Region IV-A', '', '', 0, '${'b'.repeat(64)}');
+      INSERT INTO project_classification_metadata VALUES
+        ('rule_version', '1'), ('source_records', '3'), ('classified_records', '3'),
+        ('unclassified_records', '0'), ('classification_tags', '10');
+      INSERT INTO project_classification_tags VALUES
+        ('25O00113', 'project_type', 'flood_control', 'Flood control',
+         'project_title', 'type:flood-control', 1),
+        ('25O00113', 'purpose', 'flood_protection', 'Flood protection',
+         'project_title', 'purpose:flood-protection', 1),
+        ('25O00113', 'work_type', 'construction', 'Construction',
+         'project_title', 'work:construction', 1),
+        ('26ZERO01', 'project_type', 'health_facility', 'Hospital or health facility',
+         'source_category_and_title', 'type:health-facility', 1),
+        ('26ZERO01', 'purpose', 'health', 'Health services',
+         'project_title', 'purpose:health', 1),
+        ('26ZERO01', 'work_type', 'construction', 'Construction',
+         'project_title', 'work:construction', 1),
+        ('26ZERO01', 'funding_program', 'doh_hfep', 'DOH health facilities',
+         'source_category', 'funding:doh-hfep', 1),
+        ('24NO0001', 'project_type', 'road', 'Road',
+         'source_category_and_title', 'type:road', 1),
+        ('24NO0001', 'purpose', 'transport', 'Transport access',
+         'source_category_and_title', 'purpose:transport', 1),
+        ('24NO0001', 'work_type', 'rehabilitation', 'Rehabilitation',
+         'project_title', 'work:rehabilitation', 1);
       INSERT INTO coa_metadata VALUES
         ('checked_at', '2026-11-03T12:00:00+04:00'), ('report_count', '1'),
         ('archived_reports', '0'), ('checked_projects', '3'), ('project_matches', '1'),
@@ -416,6 +467,10 @@ class LocalD1 {
       INSERT INTO budget_cycle_documents VALUES
         ('senate-portal:385', 2027, '385', 'HB 10858 FOR 3RD READING VOL I-B', 'house_gab', 'House bill, third reading', 'Senate Budget Transparency Portal', 'I-B', '2026-10-13', 'https://budget-transparency-portal.senate.gov.ph/public/Documents?gaa_year=2027', 'https://budget-transparency-portal.senate.gov.ph/file_viewer?id=385&type=Documents', 'verified_archived', '${'4'.repeat(64)}', 15663076, 'https://budget-assets.bettergov.ph/hgab/2027/pdf/hb10858-3r-vol-ib.pdf', 'Archived copy verified by SHA-256.'),
         ('senate-portal:417', 2027, '417', 'SEPO Budget Notes', 'supporting', 'Supporting fiscal analysis', 'Senate Budget Transparency Portal', NULL, NULL, 'https://budget-transparency-portal.senate.gov.ph/public/Documents?gaa_year=2027', 'https://budget-transparency-portal.senate.gov.ph/file_viewer?id=417&type=Documents', 'discovered', NULL, NULL, NULL, 'Catalogue discovery only.');
+      INSERT INTO senate_committee_releases VALUES
+        ('fy2027-cr131', 2027, '131', 'HB 10858', 'awaiting_official_document',
+         '2026-11-21T12:00:00+00:00', NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL,
+         'The official report and project schedules are not in Busisi yet.');
       INSERT INTO contract_acquisition_metadata VALUES
         ('award_revision', '${'c'.repeat(40)}'),
         ('award_sha256', '${'a'.repeat(64)}'),
@@ -475,9 +530,15 @@ const environment = (database, allowed = true) => ({
   DB: database,
   ASSETS: { fetch: async () => new Response('<h1>Busisi</h1>', { headers: { 'Content-Type': 'text/html' } }) },
   PROJECT_MEDIA: {
-    get: async (key) => key === `project-images/25O00113/${'a'.repeat(64)}.jpg`
-      ? { body: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }
-      : null,
+    get: async (key) => {
+      if (key === `project-images/25O00113/${'a'.repeat(64)}.jpg`) {
+        return { body: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) };
+      }
+      if (key === `coa-reports/${'c'.repeat(64)}.pdf`) {
+        return { body: new TextEncoder().encode('%PDF-1.7\n%%EOF') };
+      }
+      return null;
+    },
   },
   PUBLIC_API_RATE_LIMITER: { limit: async () => ({ success: allowed }) },
 });
@@ -515,6 +576,42 @@ const insertJointContract = (database) => database.database.exec(`
     ('25JOINT1', 2025, 'valid', 'aligned', 'no_exact_row', 0, 0);
 `);
 
+test('home shows the newest verified evidence date automatically', async (context) => {
+  const database = new LocalD1();
+  context.after(() => database.close());
+  database.database.exec(`
+    UPDATE coverage_releases SET released_at = '2026-11-14T20:30:56.268018+00:00';
+    UPDATE source_monitor_status SET checked_at = '2026-11-14T22:27:31.497762+00:00';
+  `);
+
+  const response = await siteWorker.fetch(request('/'), environment(database));
+  const document = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(
+    document,
+    /<time datetime="2026-11-14T22:27:31\.497762\+00:00">Evidence checked 15 Nov 2026<\/time>/,
+  );
+  assert.match(document, /"dateModified":"2026-11-14T22:27:31\.497762\+00:00"/);
+  assert.doesNotMatch(document, /Updated 3 Nov 2026/);
+});
+
+test('home remains available when evidence freshness cannot be read', async () => {
+  const unavailableDatabase = {
+    prepare: () => ({
+      first: async () => {
+        throw new Error('temporary database read failure');
+      },
+    }),
+  };
+
+  const response = await siteWorker.fetch(request('/'), environment(unavailableDatabase));
+  const document = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(document, /Evidence check date unavailable/);
+});
+
 test('publishes a bounded evidence update feed for people and machines', async (context) => {
   const database = new LocalD1();
   context.after(() => database.close());
@@ -550,6 +647,7 @@ const reviewUrl = (query = '') => new URL(`https://busisi.test/api/v1/review-ran
 const integrityUrl = (query = '') => new URL(`https://busisi.test/api/v1/integrity-signals${query}`);
 const contractorUrl = (query = '') => new URL(`https://busisi.test/api/v1/contractors${query}`);
 const placeUrl = (query = '') => new URL(`https://busisi.test/api/v1/places${query}`);
+const projectTypeUrl = (query = '') => new URL(`https://busisi.test/api/v1/project-types${query}`);
 const contractorProjectUrl = (query = '') => new URL(
   `https://busisi.test/api/v1/contractors/pcab%3A22222/projects${query}`,
 );
@@ -627,6 +725,22 @@ test('publishes the source-separated FY2027 budget-cycle catalogue', async () =>
   assert.equal(documentBody.data[0].stage, 'house_gab');
   assert.equal(documentBody.data[0].acquisition_status, 'verified_archived');
   assert.equal(documentBody.data[1].stage, 'supporting');
+  database.close();
+});
+
+test('publishes a Senate committee watch state without turning missing evidence into zero', async () => {
+  const database = new LocalD1();
+  const response = await worker.fetch(
+    request('/api/v1/senate-committee'), environment(database),
+  );
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.data.release.report_number, '131');
+  assert.equal(body.data.release.state, 'awaiting_official_document');
+  assert.equal(body.data.release.total_change_centavos, null);
+  assert.deepEqual(body.data.controls, []);
+  assert.deepEqual(body.data.changes, []);
   database.close();
 });
 
@@ -2230,7 +2344,6 @@ test('publishes a bounded place directory from recorded source labels', async (c
     request('/api/v1/places?level=province&q=Quezon&limit=20'), environment(database),
   );
   const payload = await response.json();
-
   assert.deepEqual(query, { level: 'province', q: 'Quezon', limit: 20 });
   assert.equal(response.status, 200);
   assert.equal(payload.meta.review_scope, 'recorded_dpwh_place_labels');
@@ -2243,6 +2356,227 @@ test('publishes a bounded place directory from recorded source labels', async (c
   assert.throws(() => parsePlaceQuery(placeUrl('?limit=101')), /supported range/);
   assert.throws(() => parsePlaceQuery(placeUrl(`?q=${'x'.repeat(201)}`)), /q is too long/);
   assert.deepEqual(parsePlaceQuery(placeUrl()), { level: 'province', q: '', limit: 50 });
+});
+
+test('publishes official population context without turning need into a red flag', async (context) => {
+  const database = new LocalD1();
+  context.after(() => database.close());
+  database.database.exec(`
+    INSERT INTO community_needs_metadata VALUES
+      ('census_date', '2024-07-01'),
+      ('checked_at', '2026-11-16T10:00:00+08:00'),
+      ('national_population', '112729484'),
+      ('national_households', '29665206'),
+      ('place_count', '2'),
+      ('region_count', '1'),
+      ('barangay_count', '0'),
+      ('excluded_out_of_region', '0'),
+      ('hierarchy_gap_count', '0'),
+      ('national_unallocated_population', '1708');
+    INSERT INTO community_need_places VALUES
+      ('1300000000', NULL, 'National Capital Region (NCR)', 'region', '2024-07-01',
+       14001751, 13898189, 3738378,
+       'https://openstat.psa.gov.ph/PXWeb/api/v1/en/DB/1A/PO_2024/ncr.px', '${'a'.repeat(64)}'),
+      ('1380600000', '1300000000', 'City of Manila', 'province_or_huc', '2024-07-01',
+       1900000, 1870000, 500000,
+       'https://openstat.psa.gov.ph/PXWeb/api/v1/en/DB/1A/PO_2024/ncr.px', '${'a'.repeat(64)}');
+    INSERT INTO community_need_hierarchy_gaps VALUES
+      ('1300000000', 1708, 0, 0);
+  `);
+
+  const parsed = parseCommunityNeedsQuery(
+    new URL('https://busisi.test/api/v1/community-needs?level=province_or_huc&q=Manila&limit=20'),
+  );
+  assert.equal(parsed.level, 'province_or_huc');
+  assert.throws(
+    () => parseCommunityNeedsQuery(new URL('https://busisi.test/api/v1/community-needs?level=district')),
+    /level is invalid/,
+  );
+  assert.deepEqual(
+    parseCommunityNeedsQuery(new URL('https://busisi.test/api/v1/community-needs')),
+    { level: 'city_or_municipality', q: '', limit: 50 },
+  );
+  for (const query of ['?limit=none', '?limit=101', `?q=${'x'.repeat(201)}`]) {
+    assert.throws(
+      () => parseCommunityNeedsQuery(new URL(`https://busisi.test/api/v1/community-needs${query}`)),
+      /invalid|supported range|too long/,
+    );
+  }
+  const rows = await queryCommunityNeeds(database, parsed);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].name, 'City of Manila');
+  assert.equal(rows[0].parent_name, 'National Capital Region (NCR)');
+  assert.equal(rows[0].child_coverage_complete, true);
+  assert.equal(
+    rows[0].source_page_url,
+    'https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__1A__PO_2024/ncr.px/',
+  );
+  const allRows = await queryCommunityNeeds(
+    database,
+    parseCommunityNeedsQuery(new URL('https://busisi.test/api/v1/community-needs?level=all')),
+  );
+  assert.equal(allRows[0].child_coverage_complete, false);
+
+  const summary = await getCommunityNeedsSummary(database);
+  assert.equal(summary.national_population, 112729484);
+  assert.equal(summary.national_unallocated_population, 1708);
+
+  const api = await worker.fetch(
+    request('/api/v1/community-needs?level=province_or_huc&q=Manila'),
+    environment(database),
+  );
+  const payload = await api.json();
+  assert.equal(api.status, 200);
+  assert.equal(payload.data[0].psgc_code, '1380600000');
+  assert.match(payload.meta.boundary, /context/i);
+
+  const page = await siteWorker.fetch(request('/needs/'), environment(database));
+  const document = await page.text();
+  assert.equal(page.status, 200);
+  assert.match(document, /What do communities need/);
+  assertPlainPublicLanguage(document, 'community needs page');
+});
+
+test('publishes a blocked poverty source status without publishing estimates', async (context) => {
+  const database = new LocalD1();
+  context.after(() => database.close());
+  database.database.exec(`
+    INSERT INTO community_poverty_status VALUES (
+      1, '2026-11-16T08:00:00+00:00',
+      'https://psa.gov.ph/sites/default/files/phdsd/2_2023%20SAE_with%20PSGC_noHUC_06Feb2026.xlsx',
+      'blocked', 'not_published', 403, NULL, 1611, 0, 'bot_challenge', NULL, 1,
+      '2026-11-16T14:00:00+00:00', 'unknown', '${'a'.repeat(64)}',
+      'PSA blocked the automatic download. No poverty estimates were published.',
+      '${'b'.repeat(64)}'
+    );
+  `);
+
+  const direct = await getPovertyStatus(database);
+  assert.equal(direct.source_state, 'blocked');
+  assert.equal(direct.validated_records, 0);
+
+  const response = await worker.fetch(
+    request('/api/v1/poverty-status'), environment(database),
+  );
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.meta.review_scope, 'official_psa_2023_local_poverty_source');
+  assert.equal(payload.data.publication_state, 'not_published');
+  assert.equal(payload.data.expected_records, 1611);
+
+  const page = await siteWorker.fetch(request('/needs/'), environment(database));
+  const document = await page.text();
+  assert.match(document, /Poverty estimates are not published yet/);
+  assert.match(document, /Next automatic check/);
+  assertPlainPublicLanguage(document, 'poverty status');
+});
+
+test('publishes drillable multi-label project types with transparent evidence', async (context) => {
+  const database = new LocalD1();
+  context.after(() => database.close());
+  const query = parseProjectTypeQuery(projectTypeUrl(
+    '?type=flood_control&work=construction&region=NCR&limit=10',
+  ));
+  const direct = await queryProjectTypes(database, query);
+  const summary = await getProjectTypeSummary(database);
+  const response = await worker.fetch(
+    request('/api/v1/project-types?type=flood_control&work=construction&region=NCR&limit=10'),
+    environment(database),
+  );
+  const payload = await response.json();
+  const detailResponse = await siteWorker.fetch(
+    request('/contracts/25O00113/'), environment(database),
+  );
+  const detailDocument = await detailResponse.text();
+
+  assert.equal(response.status, 200);
+  assert.equal(payload.meta.review_scope, 'rule_classified_dpwh_project_records');
+  assert.equal(payload.meta.total, 1);
+  assert.equal(payload.data[0].contract_id, '25O00113');
+  assert.equal(payload.data[0].reader_url, '/contracts/25O00113/');
+  assert.ok(payload.data[0].classifications.some((item) => item.tag === 'flood_control'));
+  assert.equal(direct.total, 1);
+  assert.equal(summary.coverage.source_records, 3);
+  assert.equal(summary.coverage.classification_tags, 10);
+  assert.equal(summary.coverage.classified_records, 3);
+  assert.ok(summary.dimensions.project_type.some((item) => item.tag === 'road'));
+  assert.equal(await getProjectTypeSummary(database), summary);
+  assert.match(detailDocument, /Project type and purpose/);
+  assert.match(detailDocument, /Flood control/);
+  assert.match(detailDocument, /Supported by the project title/);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl('?type=corruption')), /type is invalid/);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl('?purpose=corruption')), /purpose is invalid/);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl('?work=corruption')), /work is invalid/);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl('?program=corruption')), /program is invalid/);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl('?sort=unknown')), /sort is invalid/);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl('?year=none')), /year is invalid/);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl('?year=1900')), /supported range/);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl(`?q=${'x'.repeat(201)}`)), /q is too long/);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl('?limit=101')), /supported range/);
+
+  const fullyFiltered = await queryProjectTypes(database, parseProjectTypeQuery(projectTypeUrl(
+    '?q=Sample&purpose=health&work=construction&program=doh_hfep&year=2026'
+      + '&region=Region%20VII&province=Cebu&status=Not%20Yet%20Started&sort=year_desc&limit=1',
+  )));
+  assert.equal(fullyFiltered.total, 1);
+  assert.equal(fullyFiltered.records[0].contract_id, '26ZERO01');
+
+  const firstPageQuery = parseProjectTypeQuery(projectTypeUrl('?work=construction&limit=1'));
+  const firstPage = await queryProjectTypes(database, firstPageQuery);
+  assert.ok(firstPage.nextCursor);
+  const secondPageQuery = parseProjectTypeQuery(projectTypeUrl(
+    `?work=construction&limit=1&cursor=${firstPage.nextCursor}`,
+  ));
+  const secondPage = await queryProjectTypes(database, secondPageQuery);
+  assert.equal(secondPage.records.length, 1);
+  assert.notEqual(secondPage.records[0].contract_id, firstPage.records[0].contract_id);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl(
+    `?work=construction&type=road&limit=1&cursor=${firstPage.nextCursor}`,
+  )), /cursor is invalid/);
+  assert.throws(() => parseProjectTypeQuery(projectTypeUrl('?cursor=not-json')), /cursor is invalid/);
+
+  const malformedClassificationDatabase = (classificationsJson) => {
+    let prepared = 0;
+    return {
+      prepare: () => {
+        prepared += 1;
+        const statement = {
+          bind: () => statement,
+          first: async () => ({ total: 1 }),
+          all: async () => ({ results: [{
+            contract_id: `MALFORMED-${prepared}`,
+            classifications_json: classificationsJson,
+          }] }),
+        };
+        return statement;
+      },
+    };
+  };
+  const malformedJson = await queryProjectTypes(
+    malformedClassificationDatabase('{'),
+    parseProjectTypeQuery(projectTypeUrl()),
+  );
+  const nonArrayJson = await queryProjectTypes(
+    malformedClassificationDatabase('{}'),
+    parseProjectTypeQuery(projectTypeUrl()),
+  );
+  assert.deepEqual(malformedJson.records[0].classifications, []);
+  assert.deepEqual(nonArrayJson.records[0].classifications, []);
+
+  let failedSummaryCalls = 0;
+  const failingDatabase = {
+    prepare: () => ({
+      all: async () => {
+        failedSummaryCalls += 1;
+        if (failedSummaryCalls === 1 || failedSummaryCalls === 7) {
+          throw new Error('summary unavailable');
+        }
+        return { results: [] };
+      },
+    }),
+  };
+  await assert.rejects(() => getProjectTypeSummary(failingDatabase), /summary unavailable/);
+  await assert.rejects(() => getProjectTypeSummary(failingDatabase), /summary unavailable/);
 });
 
 test('renders source-watch states without trusting source text as markup', () => {
@@ -2669,6 +3003,43 @@ test('publishes the COA audit desk without turning absence into clearance', asyn
   assertPlainPublicLanguage(reportDocument, 'COA report page');
 });
 
+test('serves only saved COA report copies from private object storage', async (context) => {
+  const database = new LocalD1();
+  context.after(() => database.close());
+  database.database.exec(`
+    UPDATE coa_reports
+    SET acquisition_status = 'verified_archived', artifact_sha256 = '${'c'.repeat(64)}',
+        byte_size = 15, page_count = 1
+    WHERE report_id = 'coa-report-1';
+  `);
+  const saved = await siteWorker.fetch(
+    request('/audit/reports/coa-report-1/source.pdf'), environment(database),
+  );
+  const missingRecord = await siteWorker.fetch(
+    request('/audit/reports/not-present/source.pdf'), environment(database),
+  );
+  const missingObjectEnv = environment(database);
+  missingObjectEnv.PROJECT_MEDIA = { get: async () => null };
+  const missingObject = await siteWorker.fetch(
+    request('/audit/reports/coa-report-1/source.pdf'), missingObjectEnv,
+  );
+  const missingBindingEnv = environment(database);
+  delete missingBindingEnv.PROJECT_MEDIA;
+  const missingBinding = await siteWorker.fetch(
+    request('/audit/reports/coa-report-1/source.pdf'), missingBindingEnv,
+  );
+
+  assert.equal(saved.status, 200);
+  assert.equal(saved.headers.get('content-type'), 'application/pdf');
+  assert.match(saved.headers.get('content-disposition'), /coa-report-1\.pdf/);
+  assert.match(saved.headers.get('cache-control'), /immutable/);
+  assert.equal(saved.headers.get('etag'), `"${'c'.repeat(64)}"`);
+  assert.match(await saved.text(), /^%PDF-1\.7/);
+  assert.equal(missingRecord.status, 404);
+  assert.equal(missingObject.status, 404);
+  assert.equal(missingBinding.status, 404);
+});
+
 test('publishes exact procurement evidence and preserves missing coverage', async (context) => {
   const database = new LocalD1();
   context.after(() => database.close());
@@ -3077,6 +3448,7 @@ test('renders archived, unavailable and incomplete COA report presentation state
   assert.match(desk, /Source unavailable/);
   assert.match(desk, /0 project files checked/);
   assert.match(archivedPage, /Source copy saved/);
+  assert.match(archivedPage, /audit\/reports\/archived-report\/source\.pdf/);
   assert.match(archivedPage, new RegExp('a{64}'));
   assert.match(archivedPage, /Not stated/);
   assert.match(unavailablePage, /Source copy not saved/);
@@ -3246,6 +3618,8 @@ test('serves gated coverage status through the API and public page', async (cont
   const pageDocument = await pageResponse.text();
   assert.match(pageDocument, /See how many project images Busisi has checked/);
   assert.match(pageDocument, /36,748/);
+  assert.match(pageDocument, /Strongly resolved/);
+  assert.match(pageDocument, /Checked does not mean verified/);
   assert.match(pageDocument, /No AI model decides whether an image is published/);
   assert.match(pageDocument, /The checked sources have not changed/);
   assert.match(pageDocument, /Commission on Audit report catalogues/);

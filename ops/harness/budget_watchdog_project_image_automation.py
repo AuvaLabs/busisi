@@ -79,6 +79,7 @@ EXPECTED_SEEDS = 56_890
 MAX_BATCH_SIZE = 2000
 CANARY_BATCH_SIZE = 25
 ACQUISITION_CHUNK_SIZE = 100
+MAX_RECHECKS_PER_KIND = 250
 REQUESTS_PER_SECOND_PER_HOST = 2.0
 MAX_METADATA_BYTES = 4 * 1024 * 1024
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
@@ -118,14 +119,12 @@ def _integrity_question(row: dict[str, object]) -> bool:
     status = _text(row.get("status")).casefold().replace("-", " ")
     progress = Decimal(str(row.get("progress") or 0))
     missing_coordinate = row.get("latitude") is None or row.get("longitude") is None
-    date_conflict = bool(
-        row.get("startDate")
-        and row.get("completionDate")
-        and row["startDate"] > row["completionDate"]
+    start_date = _text(row.get("startDate"))
+    completion_date = _text(row.get("completionDate"))
+    date_conflict = bool(start_date and completion_date and start_date > completion_date)
+    status_conflict = (status in {"ongoing", "on going"} and progress >= COMPLETE_PROGRESS) or (
+        status == "completed" and progress < COMPLETE_PROGRESS
     )
-    status_conflict = (
-        status in {"ongoing", "on going"} and progress >= COMPLETE_PROGRESS
-    ) or (status == "completed" and progress < COMPLETE_PROGRESS)
     image_gap = status == "completed" and not bool(row.get("hasSatelliteImage"))
     return missing_coordinate or date_conflict or status_conflict or image_gap
 
@@ -143,8 +142,8 @@ def _priority_inputs(
     rows: tuple[dict[str, object], ...],
 ) -> tuple[int, Counter[str], frozenset[str]]:
     amounts = sorted(parse_centavos(Decimal(str(row["budget"]))) for row in rows)
-    threshold_index = len(amounts) * HIGH_VALUE_PERCENTILE_NUMERATOR // (
-        HIGH_VALUE_PERCENTILE_DENOMINATOR
+    threshold_index = (
+        len(amounts) * HIGH_VALUE_PERCENTILE_NUMERATOR // (HIGH_VALUE_PERCENTILE_DENOMINATOR)
     )
     threshold = amounts[min(threshold_index, len(amounts) - 1)]
     contractor_counts: Counter[str] = Counter()
@@ -249,9 +248,19 @@ def _promote_candidate(release_id: str, previous: dict[str, object] | None) -> N
 def _metrics(batch: ProjectImageBatchResult) -> CoverageCycleMetrics:
     return CoverageCycleMetrics(
         claimed=batch.claimed,
-        failures=batch.retry,
+        failures=batch.controller_failures,
         rate_limited=batch.rate_limited,
     )
+
+
+def _recheck_limit(batch_limit: int) -> int:
+    return min(MAX_RECHECKS_PER_KIND, batch_limit // 4)
+
+
+def _should_defer_publication(*, claimed: int, previous_manifest: dict[str, object] | None) -> bool:
+    """Avoid rebuilding and uploading an unchanged full publication."""
+
+    return claimed == 0 and previous_manifest is not None
 
 
 def _runner(queue: ImageCoverageQueue) -> ProjectImageRunner:
@@ -292,11 +301,25 @@ def run_cycle(*, limit: int | None, publish: bool, workers: int | None = None) -
         raise ValueError("coverage worker count must be between 1 and 4")
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     with LOCK.open("a+", encoding="utf-8") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return {
+                "passed": True,
+                "deferred": True,
+                "reason": "another Busisi maintenance cycle is running",
+            }
         now = datetime.now(UTC)
         create_image_coverage_queue(QUEUE, _seeds(), source_sha256=SOURCE_SHA256)
         queue = ImageCoverageQueue(QUEUE)
         recovered_leases = queue.recover_interrupted_leases(now=now)
+        recheck_limit = _recheck_limit(selected_limit)
+        requeued_conflicts = (
+            queue.requeue_count_conflicts(now=now, limit=recheck_limit) if recheck_limit else 0
+        )
+        requeued_blocked = (
+            queue.requeue_recoverable_blocked(now=now, limit=recheck_limit) if recheck_limit else 0
+        )
         runner = _runner(queue)
         batches: list[ProjectImageBatchResult] = []
         remaining = selected_limit
@@ -341,11 +364,34 @@ def run_cycle(*, limit: int | None, publish: bool, workers: int | None = None) -
                 source_failure=0,
                 server_failure=0,
                 validation_failure=0,
+                controller_failures=0,
             )
         )
-        coverage, images = queue.publication_records()
         previous = _load_manifest(OUTPUT)
-        build_project_image_bundle(coverage, images, now.isoformat(), CANDIDATE)
+        if _should_defer_publication(claimed=total.claimed, previous_manifest=previous):
+            coverage_release = previous.get("coverage_release")
+            prior_release_id = (
+                coverage_release.get("release_id") if isinstance(coverage_release, dict) else None
+            )
+            return {
+                "passed": True,
+                "deferred": True,
+                "reason": "no project-image tasks are due",
+                "queue": queue.summary().status_counts,
+                "queue_outcomes": queue.outcome_counts(),
+                "recovered_leases": recovered_leases,
+                "requeued_conflicts": requeued_conflicts,
+                "requeued_recoverable_blocked": requeued_blocked,
+                "release_id": prior_release_id,
+            }
+        coverage, images = queue.publication_records()
+        build_project_image_bundle(
+            coverage,
+            images,
+            now.isoformat(),
+            CANDIDATE,
+            previous_manifest=previous,
+        )
         release = finalize_coverage_release(
             CANDIDATE,
             summary=queue.summary(),
@@ -368,7 +414,10 @@ def run_cycle(*, limit: int | None, publish: bool, workers: int | None = None) -
                 "next_batch_limit": next_controller.batch_limit,
             },
             "queue": queue.summary().status_counts,
+            "queue_outcomes": queue.outcome_counts(),
             "recovered_leases": recovered_leases,
+            "requeued_conflicts": requeued_conflicts,
+            "requeued_recoverable_blocked": requeued_blocked,
             "release_id": release.release_id,
             "published_release_id": published,
         }
