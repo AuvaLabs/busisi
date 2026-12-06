@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter, defaultdict
-from typing import Any, cast
+from typing import Any
 
 from engine.budget_watchdog.acquisition_queue import QueueSummary
 from engine.budget_watchdog.acquisition_universe import AcquisitionUniverseSnapshot
@@ -109,10 +109,10 @@ def build_acquisition_release(
     }
 
 
-def _integer(value: Any, field: str) -> int:
+def _integer(value: object, field: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise AcquisitionReleaseError(f"{field} must be a non-negative integer")
-    return cast(int, value)
+    return value
 
 
 def _counts(value: Any, field: str) -> dict[str, int]:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 from urllib.parse import urlparse
 
 ALLOWED_DATASETS = frozenset({"dpwh", "fmr", "hfep", "nia"})
@@ -79,12 +79,12 @@ def _text(value: Any, field: str, *, optional: bool = False) -> str:
     return value.strip()
 
 
-def _integer(value: Any, field: str, *, optional: bool = False) -> int | None:
+def _integer(value: object, field: str, *, optional: bool = False) -> int | None:
     if value is None and optional:
         return None
     if isinstance(value, bool) or not isinstance(value, int):
         raise StageChangeSchemaError(f"{field} must be an integer")
-    return cast(int, value)
+    return value
 
 
 def _centavos(value: Any, field: str) -> int:
