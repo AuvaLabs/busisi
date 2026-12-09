@@ -1,7 +1,7 @@
 requests>=2.34.2,<3
 urllib3>=2.8.0,<3
 defusedxml>=0.7.1,<1
-pyarrow>=22,<24
+pyarrow>=26.0.1,<27
 pypdf>=7.0.0,<8
 Jinja2>=3.1,<4
 fastapi>=0.115,<1
