@@ -14,6 +14,8 @@ data/budget_watchdog/research-editor/
 !cloudflare/busisi/public/data/
 !cloudflare/busisi/public/data/research/
 !cloudflare/busisi/public/data/research/**
+!cloudflare/busisi/public/data/budget/
+!cloudflare/busisi/public/data/budget/**
 
 # Python
 __pycache__/

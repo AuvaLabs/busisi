@@ -1,0 +1,175 @@
+{
+  "fiscal_year": 2027,
+  "bill": "HB 10858",
+  "senate_approved": "2026-12-10",
+  "source_url": "https://budget.bettergov.ph/senate/2027/data",
+  "source_zip_url": "https://budget-assets.bettergov.ph/senate/2027/r3/downloads/senate-2027-r3-dataset.zip",
+  "source_zip_sha256": "882378e11e46ebfcebcbe532c129688a32d2bf428ce57164a914727c04f9d622",
+  "house_snapshot_sha256": "0a744d6334a777a2d05440d646563142855e3db4c2f0adac1bc2c03695afbc49",
+  "house_rows": 18628,
+  "source_documents": [
+    {
+      "key": "senate-r3-general-summary",
+      "title": "General Summary",
+      "original_file": "General Summary of House Bill No. 10858 (as approved on 3rd Reading).pdf",
+      "sha256": "34ff0a8c555fea6d37077e50d9f145c6e4cf622af976619a7152f6b36ee7e36e",
+      "bytes": 481869,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-general-summary.pdf"
+    },
+    {
+      "key": "senate-r3-annex-a",
+      "title": "Annex A: Line-by-line amendments",
+      "original_file": "Annex A - Line-by-Line Amendments (as approved on 3rd Reading).pdf",
+      "sha256": "2c69760575dbcd8aec4061d95f8e8abee875dd5090e44f17a356838c482dc32e",
+      "bytes": 1749487,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-a.pdf"
+    },
+    {
+      "key": "senate-r3-annex-a1",
+      "title": "Annex A-1: DA farm-to-market roads",
+      "original_file": "Annex A-1. DA- Details of Farm-to-Market Roads.pdf",
+      "sha256": "ae0813692feaf1168a8b24f74f2c13d236b27dce1c2525b55eed3ac8bc539321",
+      "bytes": 1268607,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-a1.pdf"
+    },
+    {
+      "key": "senate-r3-annex-a2a",
+      "title": "Annex A-2.a: DepEd non-implementing unit secondary schools",
+      "original_file": "Annex A-2.a. DepEd - Non-Implementing Unit Secondary Schools.pdf",
+      "sha256": "f94c46b16d8b58b424eca9f9e0e015985a7b3b4bd3665aa613d071df074bd3cb",
+      "bytes": 81283,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-a2a.pdf"
+    },
+    {
+      "key": "senate-r3-annex-a2b",
+      "title": "Annex A-2.b: DepEd School Building Program",
+      "original_file": "Annex A-2.b. DepEd - School Building Program.pdf",
+      "sha256": "63ad3b0253b3fc27aad7790d017cf69835520afed476e143d272192e5aaeba4e",
+      "bytes": 485014,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-a2b.pdf"
+    },
+    {
+      "key": "senate-r3-annex-a2c",
+      "title": "Annex A-2.c: DepEd Last Mile Schools Program",
+      "original_file": "Annex A-2.c. DepEd - Basic Education Facilities - Last Mile Schools Program.pdf",
+      "sha256": "64d5fc3be6850a7e700cc7bfb0ec9ebf1dabbe7be5bac4e137121f5424f335c6",
+      "bytes": 167544,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-a2c.pdf"
+    },
+    {
+      "key": "senate-r3-annex-a3",
+      "title": "Annex A-3: DOH Health Facilities Enhancement Program",
+      "original_file": "Annex A-3. DOH - Health Facilities Enhancement Program.pdf",
+      "sha256": "e43698c7e22c857d048a9718ba00d3ebf1d08996c22d402e64e2e1f0092bae1b",
+      "bytes": 265100,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-a3.pdf"
+    },
+    {
+      "key": "senate-r3-annex-a4",
+      "title": "Annex A-4: NIA projects",
+      "original_file": "Annex A-4 Details of NIA Irrigation Projects.pdf",
+      "sha256": "3cfe5b62d52c6a2a211b2f04620589c33963fa75cfbf460d486ca21a8dd8ce16",
+      "bytes": 1025785,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-a4.pdf"
+    },
+    {
+      "key": "senate-r3-annex-a5",
+      "title": "Annex A-5: DPWH programs and projects",
+      "original_file": "Annex A-5. Details of DPWH's Programs and Projects.pdf",
+      "sha256": "746d86a1eb9be52e9bbb093a6709a7b92539a69430df5189fba56cf376af85a3",
+      "bytes": 3140989,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-a5.pdf"
+    },
+    {
+      "key": "senate-r3-annex-a6",
+      "title": "Annex A-6: National Tobacco Administration",
+      "original_file": "Annex A-6. BSGC-DA- National Tobacco Administration.pdf",
+      "sha256": "dce19db90421a53a1e143f5793560f700fcd7dec0f97d057e4748031645f748f",
+      "bytes": 166127,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-a6.pdf"
+    },
+    {
+      "key": "senate-r3-annex-a7",
+      "title": "Annex A-7: TIEZA and Tourism Promotions Board",
+      "original_file": "Annex A-7. BSGC- DOT - TIEZA and TPB.pdf",
+      "sha256": "5ca8cd2ff5c88d19300841f759d3791af601d992f075744fb152fab393e79c35",
+      "bytes": 176536,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-a7.pdf"
+    },
+    {
+      "key": "senate-r3-annex-b",
+      "title": "Annex B: Special and general provisions",
+      "original_file": "Annex B - Amendments to the Special and General Provisions (as approved on 3rd Reading).pdf",
+      "sha256": "bc478b6602cfd8c7c557bb5cd411d6ff0e1b63ba4ec7899255c7cd54a30587b0",
+      "bytes": 1327991,
+      "url": "https://budget-assets.bettergov.ph/senate/2027/pdf/senate-r3-annex-b.pdf"
+    }
+  ],
+  "programs": [
+    {
+      "program": "dpwh",
+      "label": "DPWH infrastructure",
+      "house_centavos": 58707566100000,
+      "senate_centavos": 56300006479000,
+      "change_centavos": -2407559621000,
+      "counts": {
+        "compared": 16901,
+        "identity_needs_checking": 426,
+        "source_page_needs_check": 34,
+        "executive_proposal_only": 1318
+      }
+    },
+    {
+      "program": "fmr",
+      "label": "Farm-to-market roads",
+      "house_centavos": 1962810000000,
+      "senate_centavos": 1616000000000,
+      "change_centavos": -346810000000,
+      "counts": {
+        "compared": 915,
+        "identity_needs_checking": 272,
+        "source_page_needs_check": 1,
+        "executive_proposal_only": 24
+      }
+    },
+    {
+      "program": "hfep",
+      "label": "DOH health facilities",
+      "house_centavos": 1002165900000,
+      "senate_centavos": 1807340900000,
+      "change_centavos": 805175000000,
+      "counts": {
+        "compared": 722,
+        "identity_needs_checking": 61,
+        "executive_proposal_only": 176
+      }
+    },
+    {
+      "program": "nia",
+      "label": "NIA irrigation",
+      "house_centavos": 1799930500000,
+      "senate_centavos": 1795318100000,
+      "change_centavos": -4612400000,
+      "counts": {
+        "compared": 921,
+        "source_page_needs_check": 13,
+        "identity_needs_checking": 12,
+        "executive_proposal_only": 176
+      }
+    }
+  ],
+  "counts": {
+    "compared": 19459,
+    "identity_needs_checking": 771,
+    "source_page_needs_check": 48,
+    "executive_proposal_only": 1694
+  },
+  "published_rows": {
+    "projects": 19459,
+    "annex-a": 4811,
+    "general-summary": 451,
+    "provisions": 274
+  },
+  "annex_a_printed_rounding_rows": 2,
+  "download_sha256": "0deab4aa64e4061a54902cc76654f05d8efe2b4669b96fa04d7594b45aed1073"
+}

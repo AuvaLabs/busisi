@@ -586,7 +586,7 @@ test('publishes the official FY2026 allotment-release ledger with spending bound
   assert.doesNotMatch(document, /release proves? (?:a )?payment/i);
 });
 
-test('publishes a budget trail without claiming missing Senate or GAA stages', async () => {
+test('publishes the Senate comparison and leaves the signed bicam report pending', async () => {
   const response = await fetchPath('/budget-trail/');
   const document = await response.text();
 
@@ -596,6 +596,10 @@ test('publishes a budget trail without claiming missing Senate or GAA stages', a
   assert.match(document, /House bill, third reading/);
   assert.match(document, /6 records/);
   assert.match(document, /2 supporting fiscal records/);
+  assert.match(document, /id="senate-third-reading"/);
+  assert.match(document, /Download line items/);
+  assert.match(document, /Signed report pending/);
+  assert.match(document, /₱24,075,596,210 less/);
   assert.match(document, /Senate committee stage/);
   assert.match(document, /Committee Report No\. 131/);
   assert.match(document, /official report and project schedules are not in Busisi yet/i);
