@@ -1,5 +1,6 @@
 import hashlib
 import json
+import sqlite3
 import threading
 import time
 from dataclasses import asdict
@@ -94,6 +95,7 @@ def publication_workspace(monkeypatch, tmp_path):
     (migrations / "0001.sql").write_text("SELECT 1;")
     monkeypatch.setattr(publisher, "PUBLICATIONS", publications)
     monkeypatch.setattr(publisher, "CLOUDFLARE", cloudflare)
+    monkeypatch.setattr(publisher, "ARCHIVED_RELEASES", tmp_path, raising=False)
     calls = []
     executed_sql = []
 
@@ -199,3 +201,92 @@ def test_release_metadata_mismatch_is_rejected(publication_workspace):
     with pytest.raises(ValueError, match="release statement"):
         publisher.publish_bundle(path)
     assert calls == []
+
+
+def coverage_snapshot(note="first", image_status="verified", include_empty=True):
+    return (
+        "DELETE FROM project_images;\n"  # noqa: S608
+        "DELETE FROM project_image_coverage;\n"
+        "INSERT INTO project_image_coverage VALUES ('24TEST', 1, 1, 1, "
+        f"'verified_exact', '{'a' * 64}', '{'b' * 64}', '2026-12-18', '{note}');\n"
+        + (
+            "INSERT INTO project_image_coverage VALUES ('24EMPTY', 0, 0, 0, "  # noqa: S608
+            f"'no_images', '{'a' * 64}', '{'b' * 64}', '2026-12-18', 'none');\n"
+            if include_empty
+            else ""
+        )
+        + f"INSERT INTO project_images VALUES ('{'c' * 64}', '24TEST', '1', 1, "  # noqa: S608
+        "'progress', 'available', '2026-12-18', '2026', NULL, NULL, 'not_reported', "
+        f"'https://example.test/image', '', '{'d' * 64}', 'image/jpeg', 100, 10, 10, "
+        f"'project-images/24TEST/1.jpg', '{image_status}');\n"
+    )
+
+
+def test_coverage_delta_matches_full_replacement(publication_workspace):
+    publications, _, calls, executed_sql, bundle = publication_workspace
+    old = bundle("a" * 64, coverage_snapshot())
+    new = bundle("b" * 64, coverage_snapshot(note="rechecked"))
+    publisher.publish_bundle(old)
+    publisher.publish_bundle(new)
+
+    assert len(calls) == 3
+    assert "DELETE FROM" not in executed_sql[1]
+    assert "INSERT INTO project_images" not in executed_sql[1]
+    assert "ON CONFLICT" in executed_sql[1]
+    assert "'24EMPTY'" not in executed_sql[1]
+    marker = json.loads((publications / ("b" * 64 + ".json")).read_text())
+    assert marker["publication_mode"] == "coverage_delta"
+    assert marker["coverage_delta_rows"] == 1
+
+    migrations = Path(__file__).resolve().parents[3] / "cloudflare/busisi/migrations"
+    with sqlite3.connect(":memory:") as incremental, sqlite3.connect(":memory:") as full:
+        for connection in (incremental, full):
+            connection.executescript((migrations / "0021_project_images.sql").read_text())
+            connection.executescript((migrations / "0022_coverage_automation.sql").read_text())
+            connection.execute("PRAGMA foreign_keys=ON")
+        incremental.executescript(executed_sql[0])
+        incremental.executescript(executed_sql[1])
+        full.executescript((new / "project-images.sql").read_text())
+        for table, key in (
+            ("project_image_coverage", "contract_id"),
+            ("project_images", "image_id"),
+        ):
+            query = f"SELECT * FROM {table} ORDER BY {key}"  # noqa: S608
+            assert incremental.execute(query).fetchall() == full.execute(query).fetchall()
+        assert incremental.execute("SELECT count(*) FROM coverage_releases").fetchone() == (2,)
+        assert incremental.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+@pytest.mark.parametrize(
+    "snapshot",
+    [coverage_snapshot(image_status="quarantine"), coverage_snapshot(include_empty=False)],
+)
+def test_noncoverage_change_falls_back_to_verified_full_import(publication_workspace, snapshot):
+    _, _, calls, executed_sql, bundle = publication_workspace
+    publisher.publish_bundle(bundle("first", coverage_snapshot()))
+    publisher.publish_bundle(bundle("second", snapshot))
+    assert len(calls) == 4
+    assert executed_sql[1].startswith("DELETE FROM project_images;")
+
+
+def test_new_coverage_row_can_be_inserted_without_rewriting_images(publication_workspace):
+    publications, _, calls, executed_sql, bundle = publication_workspace
+    publisher.publish_bundle(bundle("first", coverage_snapshot(include_empty=False)))
+    publisher.publish_bundle(bundle("second", coverage_snapshot()))
+
+    assert len(calls) == 3
+    assert "'24EMPTY'" in executed_sql[1]
+    assert "'24TEST'" not in executed_sql[1]
+    marker = json.loads((publications / "second.json").read_text())
+    assert marker["coverage_delta_rows"] == 1
+
+
+def test_corrupted_previous_archive_requires_full_replacement(publication_workspace):
+    _, _, calls, executed_sql, bundle = publication_workspace
+    old = bundle("first", coverage_snapshot())
+    publisher.publish_bundle(old)
+    (old / "project-images.sql").write_text(coverage_snapshot(note="corrupted"))
+    publisher.publish_bundle(bundle("second", coverage_snapshot(note="rechecked")))
+
+    assert len(calls) == 4
+    assert executed_sql[1].startswith("DELETE FROM project_images;")
