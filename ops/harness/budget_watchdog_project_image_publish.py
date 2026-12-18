@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import subprocess
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
+
+from engine.budget_watchdog.project_image_release import CoverageRelease, coverage_release_statement
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "budget_watchdog"
@@ -81,13 +85,64 @@ def _upload_media(uploads: list[tuple[str, Path]]) -> None:
         tuple(executor.map(upload, uploads))
 
 
-def publish_bundle(bundle: Path = DEFAULT_BUNDLE) -> str:
-    manifest, uploads = _load_verified_bundle(bundle)
-    release_id = manifest["coverage_release"]["release_id"]
-    marker = PUBLICATIONS / f"{release_id}.json"
-    if marker.is_file():
-        return release_id
-    _upload_media(uploads)
+def _migration_digest() -> str:
+    hasher = hashlib.sha256()
+    for migration in sorted((CLOUDFLARE / "migrations").glob("*.sql")):
+        hasher.update(migration.name.encode())
+        hasher.update(bytes.fromhex(_digest(migration)))
+    return hasher.hexdigest()
+
+
+def _last_publication() -> dict[str, Any]:
+    latest = max(
+        PUBLICATIONS.glob("*.json"),
+        key=lambda path: (path.stat().st_mtime_ns, path.name),
+        default=None,
+    )
+    if latest is None:
+        return {}
+    document = json.loads(latest.read_text(encoding="utf-8"))
+    if not isinstance(document, dict) or document.get("release_id") != latest.stem:
+        raise ValueError("latest publication marker is invalid")
+    return document
+
+
+def _snapshot_identity(sql_path: Path, manifest: dict[str, Any]) -> tuple[str, bytes]:
+    release = CoverageRelease(**manifest["coverage_release"])
+    release_sql = (coverage_release_statement(release) + "\n").encode()
+    remaining = sql_path.stat().st_size - len(release_sql)
+    if remaining <= 0:
+        raise ValueError("bundle is missing its complete data SQL")
+    hasher = hashlib.sha256()
+    with sql_path.open("rb") as stream:
+        while remaining:
+            chunk = stream.read(min(1024 * 1024, remaining))
+            if not chunk:
+                raise ValueError("bundle data SQL ended unexpectedly")
+            hasher.update(chunk)
+            remaining -= len(chunk)
+        if stream.read() != release_sql:
+            raise ValueError("bundle release statement does not match its manifest")
+    return hasher.hexdigest(), release_sql
+
+
+def _execute_sql(path: Path) -> None:
+    _run(
+        [
+            "npx",
+            "wrangler",
+            "d1",
+            "execute",
+            "busisi-publication",
+            "--remote",
+            f"--file={path}",
+            "--config",
+            "wrangler.jsonc",
+        ]
+    )
+
+
+def _publish_sql(bundle: Path) -> None:
     _run(
         [
             "npx",
@@ -101,34 +156,65 @@ def publish_bundle(bundle: Path = DEFAULT_BUNDLE) -> str:
             "wrangler.jsonc",
         ]
     )
-    _run(
-        [
-            "npx",
-            "wrangler",
-            "d1",
-            "execute",
-            "busisi-publication",
-            "--remote",
-            f"--file={bundle / 'project-images.sql'}",
-            "--config",
-            "wrangler.jsonc",
-        ]
+    _execute_sql(bundle / "project-images.sql")
+
+
+def _publish_release_only(release_sql: bytes) -> None:
+    with tempfile.NamedTemporaryFile(suffix=".sql") as temporary:
+        temporary.write(release_sql)
+        temporary.flush()
+        _execute_sql(Path(temporary.name))
+
+
+def _write_marker(marker: Path, document: dict[str, Any]) -> None:
+    temporary = marker.with_suffix(".pending")
+    temporary.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.replace(marker)
+
+
+def _publish_locked(bundle: Path) -> str:
+    manifest, uploads = _load_verified_bundle(bundle)
+    release_id = manifest["coverage_release"]["release_id"]
+    marker = PUBLICATIONS / f"{release_id}.json"
+    pending = PUBLICATIONS / "database-import.pending"
+    if marker.is_file() and not pending.exists():
+        return release_id
+
+    snapshot_digest, release_sql = _snapshot_identity(bundle / "project-images.sql", manifest)
+    migration_digest = _migration_digest()
+    previous = _last_publication()
+    reused_sql = (
+        not pending.exists()
+        and previous.get("snapshot_sql_sha256") == snapshot_digest
+        and previous.get("migration_sha256") == migration_digest
     )
-    PUBLICATIONS.mkdir(parents=True, exist_ok=True)
-    marker.write_text(
-        json.dumps(
-            {
-                "release_id": release_id,
-                "sql_sha256": manifest["sql_sha256"],
-                "uploaded_media": len(uploads),
-            },
-            indent=2,
-            sort_keys=True,
-        )
-        + "\n",
-        encoding="utf-8",
+    _upload_media(uploads)
+    # An interrupted import may have changed D1 without producing a success marker.
+    pending.touch()
+    if reused_sql:
+        _publish_release_only(release_sql)
+    else:
+        _publish_sql(bundle)
+    _write_marker(
+        marker,
+        {
+            "release_id": release_id,
+            "sql_sha256": manifest["sql_sha256"],
+            "snapshot_sql_sha256": snapshot_digest,
+            "migration_sha256": migration_digest,
+            "uploaded_media": len(uploads),
+            "reused_sql": reused_sql,
+        },
     )
+    pending.unlink(missing_ok=True)
     return release_id
+
+
+def publish_bundle(bundle: Path = DEFAULT_BUNDLE) -> str:
+    PUBLICATIONS.mkdir(parents=True, exist_ok=True)
+    with (PUBLICATIONS / "publication.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _publish_locked(bundle)
 
 
 def arguments() -> argparse.Namespace:

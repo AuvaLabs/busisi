@@ -151,7 +151,7 @@ def _sql(value: str | int) -> str:
     return f"'{value.replace("'", "''")}'"
 
 
-def _release_statement(release: CoverageRelease) -> str:
+def coverage_release_statement(release: CoverageRelease) -> str:
     values = tuple(asdict(release).values())
     return f"INSERT OR IGNORE INTO coverage_releases VALUES ({', '.join(_sql(value) for value in values)});"  # noqa: S608
 
@@ -187,7 +187,7 @@ def finalize_coverage_release(
     if previous_manifest is not None:
         verify_release_progression(previous_manifest, manifest)
     release = _release(summary, manifest, source_sha256, released_at)
-    sql = sql_path.read_text(encoding="utf-8") + _release_statement(release) + "\n"
+    sql = sql_path.read_text(encoding="utf-8") + coverage_release_statement(release) + "\n"
     _verify_final_sql(sql, release.release_id)
     sql_path.write_text(sql, encoding="utf-8")
 

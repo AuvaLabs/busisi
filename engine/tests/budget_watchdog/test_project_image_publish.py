@@ -2,10 +2,13 @@ import hashlib
 import json
 import threading
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
 from ops.harness import budget_watchdog_project_image_publish as publisher
+
+from engine.budget_watchdog.project_image_release import CoverageRelease, coverage_release_statement
 
 
 def test_uploads_verified_media_with_bounded_parallelism(monkeypatch, tmp_path) -> None:
@@ -35,9 +38,9 @@ def test_uploads_verified_media_with_bounded_parallelism(monkeypatch, tmp_path) 
     assert peak == publisher.R2_UPLOAD_WORKERS
     assert len(calls) == len(uploads)
     assert all(call[:5] == ["npx", "wrangler", "r2", "object", "put"] for call in calls)
-    assert {
-        call[5].removeprefix("busisi-project-evidence/") for call in calls
-    } == {key for key, _ in uploads}
+    assert {call[5].removeprefix("busisi-project-evidence/") for call in calls} == {
+        key for key, _ in uploads
+    }
 
 
 def test_skips_executor_when_there_is_no_media(monkeypatch) -> None:
@@ -74,11 +77,125 @@ def test_verified_bundle_does_not_require_previously_uploaded_media(tmp_path) ->
         "publish_media": [],
         "sql_sha256": hashlib.sha256(sql.encode()).hexdigest(),
     }
-    (tmp_path / "manifest.json").write_text(
-        json.dumps(manifest), encoding="utf-8"
-    )
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     loaded, uploads = publisher._load_verified_bundle(tmp_path)
 
     assert loaded["coverage_release"]["release_id"] == "release-1"
     assert uploads == []
+
+
+@pytest.fixture
+def publication_workspace(monkeypatch, tmp_path):
+    publications = tmp_path / "publications"
+    cloudflare = tmp_path / "cloudflare"
+    migrations = cloudflare / "migrations"
+    migrations.mkdir(parents=True)
+    (migrations / "0001.sql").write_text("SELECT 1;")
+    monkeypatch.setattr(publisher, "PUBLICATIONS", publications)
+    monkeypatch.setattr(publisher, "CLOUDFLARE", cloudflare)
+    calls = []
+    executed_sql = []
+
+    def run(arguments):
+        calls.append(arguments)
+        if "execute" in arguments:
+            path = next(
+                Path(arg.removeprefix("--file=")) for arg in arguments if arg.startswith("--file=")
+            )
+            executed_sql.append(path.read_text())
+
+    monkeypatch.setattr(publisher, "_run", run)
+
+    def bundle(release_id, sql):
+        path = tmp_path / release_id
+        path.mkdir()
+        release = CoverageRelease(
+            release_id,
+            "2026-12-18T00:00:00+00:00",
+            "a" * 64,
+            1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+        )
+        release_sql = coverage_release_statement(release) + "\n"
+        complete_sql = sql + release_sql
+        (path / "project-images.sql").write_text(complete_sql)
+        (path / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "coverage_release": asdict(release),
+                    "media": [],
+                    "publish_media": [],
+                    "sql_sha256": hashlib.sha256(complete_sql.encode()).hexdigest(),
+                }
+            )
+        )
+        return path
+
+    return publications, migrations, calls, executed_sql, bundle
+
+
+def test_identical_published_sql_does_not_repeat_database_import(publication_workspace):
+    publications, _, calls, executed_sql, bundle = publication_workspace
+    publisher.publish_bundle(bundle("first", "SELECT 1;\n"))
+    publisher.publish_bundle(bundle("second", "SELECT 1;\n"))
+
+    assert len(calls) == 3
+    assert executed_sql[0].startswith("SELECT 1;")
+    assert executed_sql[1].startswith("INSERT OR IGNORE INTO coverage_releases")
+    assert "'second'" in executed_sql[1]
+    assert "SELECT 1" not in executed_sql[1]
+    marker = json.loads((publications / "second.json").read_text())
+    assert marker["release_id"] == "second"
+    assert marker["reused_sql"] is True
+
+
+def test_changed_sql_or_migrations_require_database_import(publication_workspace):
+    _, migrations, calls, _, bundle = publication_workspace
+    publisher.publish_bundle(bundle("first", "SELECT 1;\n"))
+    publisher.publish_bundle(bundle("second", "SELECT 2;\n"))
+    (migrations / "0002.sql").write_text("SELECT 2;")
+    publisher.publish_bundle(bundle("third", "SELECT 2;\n"))
+
+    assert len(calls) == 6
+
+
+def test_failed_import_prevents_reuse_of_older_successful_hash(publication_workspace, monkeypatch):
+    publications, _, calls, _, bundle = publication_workspace
+    publisher.publish_bundle(bundle("first", "SELECT 1;\n"))
+
+    def fail_import(arguments):
+        if "execute" in arguments:
+            raise RuntimeError("import interrupted")
+
+    monkeypatch.setattr(publisher, "_run", fail_import)
+    with pytest.raises(RuntimeError, match="import interrupted"):
+        publisher.publish_bundle(bundle("failed", "SELECT 2;\n"))
+    assert not (publications / "failed.json").exists()
+
+    monkeypatch.setattr(publisher, "_run", calls.append)
+    publisher.publish_bundle(bundle("restored", "SELECT 1;\n"))
+    assert len(calls) == 4
+    marker = json.loads((publications / "restored.json").read_text())
+    assert marker["reused_sql"] is False
+
+
+def test_release_metadata_mismatch_is_rejected(publication_workspace):
+    _, _, calls, _, bundle = publication_workspace
+    path = bundle("first", "SELECT 1;\n")
+    manifest_path = path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["coverage_release"]["verified_images"] = 2
+    manifest_path.write_text(json.dumps(manifest))
+
+    with pytest.raises(ValueError, match="release statement"):
+        publisher.publish_bundle(path)
+    assert calls == []
