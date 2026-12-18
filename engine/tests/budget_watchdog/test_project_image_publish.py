@@ -145,10 +145,14 @@ def publication_workspace(monkeypatch, tmp_path):
     return publications, migrations, calls, executed_sql, bundle
 
 
+def _publish_approved(bundle):
+    return publisher.publish_bundle(bundle, approved_cloudflare_usage=True)
+
+
 def test_identical_published_sql_does_not_repeat_database_import(publication_workspace):
     publications, _, calls, executed_sql, bundle = publication_workspace
-    publisher.publish_bundle(bundle("first", "SELECT 1;\n"))
-    publisher.publish_bundle(bundle("second", "SELECT 1;\n"))
+    _publish_approved(bundle("first", "SELECT 1;\n"))
+    _publish_approved(bundle("second", "SELECT 1;\n"))
 
     assert len(calls) == 3
     assert executed_sql[0].startswith("SELECT 1;")
@@ -162,17 +166,17 @@ def test_identical_published_sql_does_not_repeat_database_import(publication_wor
 
 def test_changed_sql_or_migrations_require_database_import(publication_workspace):
     _, migrations, calls, _, bundle = publication_workspace
-    publisher.publish_bundle(bundle("first", "SELECT 1;\n"))
-    publisher.publish_bundle(bundle("second", "SELECT 2;\n"))
+    _publish_approved(bundle("first", "SELECT 1;\n"))
+    _publish_approved(bundle("second", "SELECT 2;\n"))
     (migrations / "0002.sql").write_text("SELECT 2;")
-    publisher.publish_bundle(bundle("third", "SELECT 2;\n"))
+    _publish_approved(bundle("third", "SELECT 2;\n"))
 
     assert len(calls) == 6
 
 
 def test_failed_import_prevents_reuse_of_older_successful_hash(publication_workspace, monkeypatch):
     publications, _, calls, _, bundle = publication_workspace
-    publisher.publish_bundle(bundle("first", "SELECT 1;\n"))
+    _publish_approved(bundle("first", "SELECT 1;\n"))
 
     def fail_import(arguments):
         if "execute" in arguments:
@@ -180,11 +184,11 @@ def test_failed_import_prevents_reuse_of_older_successful_hash(publication_works
 
     monkeypatch.setattr(publisher, "_run", fail_import)
     with pytest.raises(RuntimeError, match="import interrupted"):
-        publisher.publish_bundle(bundle("failed", "SELECT 2;\n"))
+        _publish_approved(bundle("failed", "SELECT 2;\n"))
     assert not (publications / "failed.json").exists()
 
     monkeypatch.setattr(publisher, "_run", calls.append)
-    publisher.publish_bundle(bundle("restored", "SELECT 1;\n"))
+    _publish_approved(bundle("restored", "SELECT 1;\n"))
     assert len(calls) == 4
     marker = json.loads((publications / "restored.json").read_text())
     assert marker["reused_sql"] is False
@@ -199,7 +203,7 @@ def test_release_metadata_mismatch_is_rejected(publication_workspace):
     manifest_path.write_text(json.dumps(manifest))
 
     with pytest.raises(ValueError, match="release statement"):
-        publisher.publish_bundle(path)
+        _publish_approved(path)
     assert calls == []
 
 
@@ -226,8 +230,8 @@ def test_coverage_delta_matches_full_replacement(publication_workspace):
     publications, _, calls, executed_sql, bundle = publication_workspace
     old = bundle("a" * 64, coverage_snapshot())
     new = bundle("b" * 64, coverage_snapshot(note="rechecked"))
-    publisher.publish_bundle(old)
-    publisher.publish_bundle(new)
+    _publish_approved(old)
+    _publish_approved(new)
 
     assert len(calls) == 3
     assert "DELETE FROM" not in executed_sql[1]
@@ -263,16 +267,16 @@ def test_coverage_delta_matches_full_replacement(publication_workspace):
 )
 def test_noncoverage_change_falls_back_to_verified_full_import(publication_workspace, snapshot):
     _, _, calls, executed_sql, bundle = publication_workspace
-    publisher.publish_bundle(bundle("first", coverage_snapshot()))
-    publisher.publish_bundle(bundle("second", snapshot))
+    _publish_approved(bundle("first", coverage_snapshot()))
+    _publish_approved(bundle("second", snapshot))
     assert len(calls) == 4
     assert executed_sql[1].startswith("DELETE FROM project_images;")
 
 
 def test_new_coverage_row_can_be_inserted_without_rewriting_images(publication_workspace):
     publications, _, calls, executed_sql, bundle = publication_workspace
-    publisher.publish_bundle(bundle("first", coverage_snapshot(include_empty=False)))
-    publisher.publish_bundle(bundle("second", coverage_snapshot()))
+    _publish_approved(bundle("first", coverage_snapshot(include_empty=False)))
+    _publish_approved(bundle("second", coverage_snapshot()))
 
     assert len(calls) == 3
     assert "'24EMPTY'" in executed_sql[1]
@@ -284,9 +288,9 @@ def test_new_coverage_row_can_be_inserted_without_rewriting_images(publication_w
 def test_corrupted_previous_archive_requires_full_replacement(publication_workspace):
     _, _, calls, executed_sql, bundle = publication_workspace
     old = bundle("first", coverage_snapshot())
-    publisher.publish_bundle(old)
+    _publish_approved(old)
     (old / "project-images.sql").write_text(coverage_snapshot(note="corrupted"))
-    publisher.publish_bundle(bundle("second", coverage_snapshot(note="rechecked")))
+    _publish_approved(bundle("second", coverage_snapshot(note="rechecked")))
 
     assert len(calls) == 4
     assert executed_sql[1].startswith("DELETE FROM project_images;")
@@ -295,10 +299,10 @@ def test_corrupted_previous_archive_requires_full_replacement(publication_worksp
 def test_invalid_utf8_in_previous_archive_requires_full_replacement(publication_workspace):
     _, _, calls, executed_sql, bundle = publication_workspace
     old = bundle("first", coverage_snapshot())
-    publisher.publish_bundle(old)
+    _publish_approved(old)
     sql = old / "project-images.sql"
     sql.write_bytes(sql.read_bytes().replace(b"first", b"\xff"))
-    publisher.publish_bundle(bundle("second", coverage_snapshot(note="rechecked")))
+    _publish_approved(bundle("second", coverage_snapshot(note="rechecked")))
 
     assert len(calls) == 4
     assert executed_sql[1].startswith("DELETE FROM project_images;")
@@ -306,12 +310,12 @@ def test_invalid_utf8_in_previous_archive_requires_full_replacement(publication_
 
 def test_missing_previous_digest_requires_full_replacement(publication_workspace):
     publications, _, calls, executed_sql, bundle = publication_workspace
-    publisher.publish_bundle(bundle("first", coverage_snapshot()))
+    _publish_approved(bundle("first", coverage_snapshot()))
     marker = publications / "first.json"
     record = json.loads(marker.read_text())
     del record["sql_sha256"]
     marker.write_text(json.dumps(record))
-    publisher.publish_bundle(bundle("second", coverage_snapshot(note="rechecked")))
+    _publish_approved(bundle("second", coverage_snapshot(note="rechecked")))
 
     assert len(calls) == 4
     assert executed_sql[1].startswith("DELETE FROM project_images;")
@@ -319,7 +323,7 @@ def test_missing_previous_digest_requires_full_replacement(publication_workspace
 
 def test_retry_when_no_new_coverage_rows_are_due(publication_workspace, monkeypatch):
     publications, _, calls, _, bundle = publication_workspace
-    publisher.publish_bundle(bundle("first", coverage_snapshot()))
+    _publish_approved(bundle("first", coverage_snapshot()))
     candidate = bundle("second", coverage_snapshot(note="rechecked"))
     original_run = publisher._run
 
@@ -329,12 +333,26 @@ def test_retry_when_no_new_coverage_rows_are_due(publication_workspace, monkeypa
 
     monkeypatch.setattr(publisher, "_run", interrupted)
     with pytest.raises(RuntimeError, match="import interrupted"):
-        publisher.publish_bundle(candidate)
+        _publish_approved(candidate)
     assert (publications / "database-import.pending").exists()
 
     monkeypatch.setattr(publisher, "_run", original_run)
-    assert publisher.resume_pending_publication(candidate, "second") == "second"
+    assert (
+        publisher.resume_pending_publication(candidate, "second", approved_cloudflare_usage=True)
+        == "second"
+    )
     assert len(calls) == 4
     assert not (publications / "database-import.pending").exists()
     assert publisher.resume_pending_publication(candidate, "second") is None
     assert len(calls) == 4
+
+
+def test_unapproved_publication_issues_no_cloudflare_commands(publication_workspace):
+    publications, _, calls, _, bundle = publication_workspace
+    candidate = bundle("unapproved", coverage_snapshot())
+
+    with pytest.raises(PermissionError, match="approval"):
+        publisher.publish_bundle(candidate)
+    assert calls == []
+    assert not (publications / "database-import.pending").exists()
+    assert not (publications / "unapproved.json").exists()

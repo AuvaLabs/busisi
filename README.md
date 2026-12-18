@@ -292,7 +292,7 @@ PYTHONPATH=. python3 ops/harness/budget_watchdog_scheduled_audit.py --cadence we
 cd cloudflare/busisi
 npm ci
 npm run check
-npm run verify:live
+npm run verify:live -- --approved-cloudflare-usage
 ```
 
 Generated local data and publication bundles are written under

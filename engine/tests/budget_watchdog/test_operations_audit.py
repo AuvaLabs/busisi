@@ -117,3 +117,12 @@ def test_accepts_missing_next_run_while_a_timer_service_is_running() -> None:
     )
 
     assert audit_operational_facts(facts, now=NOW) == ()
+
+
+def test_approved_pause_does_not_report_expected_queue_inactivity_as_failure():
+    facts = _facts(
+        queue_acquisition_paused=True,
+        latest_queue_update=NOW - timedelta(days=2),
+        expired_leases=1,
+    )
+    assert audit_operational_facts(facts, now=NOW) == ("queue has expired in-progress leases",)

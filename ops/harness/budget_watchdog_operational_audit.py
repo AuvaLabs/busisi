@@ -67,6 +67,41 @@ def _run(command: list[str], *, cwd: Path) -> dict[str, Any]:
     }
 
 
+def _cloudflare_step(
+    command: list[str],
+    *,
+    approved_cloudflare_usage: bool,
+) -> dict[str, Any]:
+    if not approved_cloudflare_usage:
+        return {
+            "command": command,
+            "returncode": None,
+            "stdout": "",
+            "stderr": "Cloudflare usage requires explicit approval",
+            "deferred": True,
+        }
+    return {**_run(command, cwd=WORKER), "deferred": False}
+
+
+def _d1_usage_snapshot() -> dict[str, Any]:
+    """Read the control-plane metrics without executing any database SQL."""
+    try:
+        result = _run(
+            ["npx", "wrangler", "d1", "info", "busisi-publication", "--json"],
+            cwd=WORKER,
+        )
+        if result["returncode"] != 0:
+            return {"status": "unavailable", "returncode": result["returncode"]}
+        data = json.loads(result["stdout"])
+        return {
+            "status": "available",
+            "rows_read_24h": data["rows_read_24h"],
+            "rows_written_24h": data["rows_written_24h"],
+        }
+    except (KeyError, TypeError, ValueError, OSError, subprocess.TimeoutExpired):
+        return {"status": "unavailable"}
+
+
 def _parse_time(value: str | None) -> datetime | None:
     if not value:
         return None
@@ -233,14 +268,19 @@ def _senate_monitor() -> tuple[dict[str, Any], dict[str, Any] | None, Path]:
     return result, report, path
 
 
-def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
+def _run_audit(
+    *,
+    pipeline_busy: bool,
+    full_integrity: bool = False,
+    approved_cloudflare_usage: bool = False,
+) -> int:
     now = datetime.now(UTC)
     source_report, source_code = run_monitor(DEFAULT_BASELINE, SOURCE_OUTPUT)
     source_sql, source_digest = build_source_status_sql(source_report)
     sql_path = Path(source_report["report_path"]).with_name("public-status.sql")
     sql_path.write_text(source_sql, encoding="utf-8")
 
-    publish = _run(
+    publish = _cloudflare_step(
         [
             "npx",
             "wrangler",
@@ -250,10 +290,10 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
             "--remote",
             f"--file={sql_path}",
         ],
-        cwd=WORKER,
+        approved_cloudflare_usage=approved_cloudflare_usage,
     )
     facility_report, facility_code = run_facility_monitor(FACILITY_OUTPUT)
-    facility_publish = _run(
+    facility_publish = _cloudflare_step(
         [
             "npx",
             "wrangler",
@@ -263,10 +303,10 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
             "--remote",
             f"--file={FACILITY_OUTPUT / 'public-status.sql'}",
         ],
-        cwd=WORKER,
+        approved_cloudflare_usage=approved_cloudflare_usage,
     )
     poverty_report, poverty_code = run_poverty_monitor(POVERTY_OUTPUT)
-    poverty_publish = _run(
+    poverty_publish = _cloudflare_step(
         [
             "npx",
             "wrangler",
@@ -276,7 +316,7 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
             "--remote",
             f"--file={POVERTY_OUTPUT / 'public-status.sql'}",
         ],
-        cwd=WORKER,
+        approved_cloudflare_usage=approved_cloudflare_usage,
     )
     senate, senate_report, senate_report_path = _senate_monitor()
     live = (
@@ -285,9 +325,13 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
             "returncode": None,
             "stdout": "",
             "stderr": "deferred while project-image publication is in progress",
+            "deferred": True,
         }
         if pipeline_busy
-        else _run(["npm", "run", "verify:live"], cwd=WORKER)
+        else _cloudflare_step(
+            ["npm", "run", "verify:live", "--", "--approved-cloudflare-usage"],
+            approved_cloudflare_usage=approved_cloudflare_usage,
+        )
     )
 
     queue, queue_ok = _queue_facts_for_run(
@@ -308,35 +352,40 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
         timer_states=timers,
         queue_checked=queue["checked"],
         pipeline_busy=pipeline_busy,
+        queue_acquisition_paused=not approved_cloudflare_usage,
         running_timers=running_timers,
     )
     issues = list(audit_operational_facts(facts, now=now))
     if not queue_ok:
         issues.append("private coverage queue failed SQLite integrity check")
-    if publish["returncode"] != 0:
+    if not publish["deferred"] and publish["returncode"] != 0:
         issues.append("source status publication failed")
     if facility_code != 0:
         issues.append("facility source monitor requires review")
-    if facility_publish["returncode"] != 0:
+    if not facility_publish["deferred"] and facility_publish["returncode"] != 0:
         issues.append("facility source status publication failed")
     if poverty_code != 0:
         issues.append("poverty source monitor requires review")
-    if poverty_publish["returncode"] != 0:
+    if not poverty_publish["deferred"] and poverty_publish["returncode"] != 0:
         issues.append("poverty source status publication failed")
     if senate["returncode"] == DRIFT_EXIT:
         issues.append("Senate catalogue drift requires review")
     elif senate["returncode"] != 0 or senate_report is None:
         issues.append("Senate catalogue monitor did not produce a usable report")
-    if not pipeline_busy and live["returncode"] != 0:
+    if not live["deferred"] and live["returncode"] != 0:
         issues.append("live production verification failed")
 
     report = {
         "passed": not issues and source_code == 0,
         "checked_at": now.isoformat(),
         "issues": issues,
+        "cloudflare_usage": {
+            "state": "approved_for_this_run" if approved_cloudflare_usage else "approval_required",
+            "d1_metrics": _d1_usage_snapshot(),
+        },
         "pipeline": {
             "busy": pipeline_busy,
-            "live_verification_deferred": pipeline_busy,
+            "live_verification_deferred": live["deferred"],
         },
         "source_monitor": {
             "code": source_code,
@@ -393,22 +442,36 @@ def _run_audit(*, pipeline_busy: bool, full_integrity: bool = False) -> int:
     return 0 if report["passed"] else 1
 
 
-def main(*, full_integrity: bool = False) -> int:
+def main(*, full_integrity: bool = False, approved_cloudflare_usage: bool = False) -> int:
     PIPELINE_LOCK.parent.mkdir(parents=True, exist_ok=True)
     with PIPELINE_LOCK.open("a+", encoding="utf-8") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return _run_audit(pipeline_busy=True, full_integrity=full_integrity)
-        return _run_audit(pipeline_busy=False, full_integrity=full_integrity)
+            return _run_audit(
+                pipeline_busy=True,
+                full_integrity=full_integrity,
+                approved_cloudflare_usage=approved_cloudflare_usage,
+            )
+        return _run_audit(
+            pipeline_busy=False,
+            full_integrity=full_integrity,
+            approved_cloudflare_usage=approved_cloudflare_usage,
+        )
 
 
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--full-integrity", action="store_true")
+    parser.add_argument("--approved-cloudflare-usage", action="store_true")
     return parser.parse_args()
 
 
 if __name__ == "__main__":
     options = arguments()
-    raise SystemExit(main(full_integrity=options.full_integrity))
+    raise SystemExit(
+        main(
+            full_integrity=options.full_integrity,
+            approved_cloudflare_usage=options.approved_cloudflare_usage,
+        )
+    )
