@@ -188,6 +188,7 @@ def _publish_locked(bundle: Path) -> str:
     trusted_previous = (
         not pending.exists()
         and previous.get("snapshot_sql_sha256")
+        and isinstance(previous.get("sql_sha256"), str)
         and previous.get("migration_sha256") == migration_digest
     )
     reused_sql = bool(trusted_previous and previous["snapshot_sql_sha256"] == snapshot_digest)
@@ -233,6 +234,15 @@ def publish_bundle(bundle: Path = DEFAULT_BUNDLE) -> str:
     with (PUBLICATIONS / "publication.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         return _publish_locked(bundle)
+
+
+def resume_pending_publication(bundle: Path, release_id: str) -> str | None:
+    """Retry an unpublished or interrupted release even when no tasks are due."""
+    marker = PUBLICATIONS / f"{release_id}.json"
+    pending = PUBLICATIONS / "database-import.pending"
+    if marker.is_file() and not pending.exists():
+        return None
+    return publish_bundle(bundle)
 
 
 def arguments() -> argparse.Namespace:

@@ -59,8 +59,11 @@ def coverage_delta(
     """Return coverage upserts only when every old key and every image is retained."""
     if not previous_path.is_file():
         return None
-    previous = _read_snapshot(previous_path, previous_sha256)
-    current = _read_snapshot(current_path, current_sha256)
+    try:
+        previous = _read_snapshot(previous_path, previous_sha256)
+        current = _read_snapshot(current_path, current_sha256)
+    except (OSError, UnicodeDecodeError):
+        return None
     if previous is None or current is None:
         return None
     old_coverage, old_images = previous

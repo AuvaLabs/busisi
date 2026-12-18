@@ -44,7 +44,10 @@ from engine.budget_watchdog.project_image_runner import (
 )
 from engine.budget_watchdog.rate_limit import HostRateLimiter
 from engine.budget_watchdog.sources import default_source_registry
-from ops.harness.budget_watchdog_project_image_publish import publish_bundle
+from ops.harness.budget_watchdog_project_image_publish import (
+    publish_bundle,
+    resume_pending_publication,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "budget_watchdog"
@@ -264,6 +267,26 @@ def _should_defer_publication(*, claimed: int, previous_manifest: dict[str, obje
     return claimed == 0 and previous_manifest is not None
 
 
+def _resume_existing_release(manifest: dict[str, object], *, publish: bool) -> dict[str, object]:
+    coverage_release = manifest.get("coverage_release")
+    release_id = coverage_release.get("release_id") if isinstance(coverage_release, dict) else None
+    published = (
+        resume_pending_publication(OUTPUT, release_id)
+        if publish and isinstance(release_id, str)
+        else None
+    )
+    return {
+        "deferred": published is None,
+        "reason": (
+            "recovered unpublished project-image release"
+            if published is not None
+            else "no project-image tasks are due"
+        ),
+        "release_id": release_id,
+        "published_release_id": published,
+    }
+
+
 def _runner(queue: ImageCoverageQueue) -> ProjectImageRunner:
     registry = default_source_registry()
     limiter = HostRateLimiter(requests_per_second=REQUESTS_PER_SECOND_PER_HOST)
@@ -370,20 +393,14 @@ def run_cycle(*, limit: int | None, publish: bool, workers: int | None = None) -
         )
         previous = _load_manifest(OUTPUT)
         if _should_defer_publication(claimed=total.claimed, previous_manifest=previous):
-            coverage_release = previous.get("coverage_release")
-            prior_release_id = (
-                coverage_release.get("release_id") if isinstance(coverage_release, dict) else None
-            )
             return {
                 "passed": True,
-                "deferred": True,
-                "reason": "no project-image tasks are due",
+                **_resume_existing_release(previous, publish=publish),
                 "queue": queue.summary().status_counts,
                 "queue_outcomes": queue.outcome_counts(),
                 "recovered_leases": recovered_leases,
                 "requeued_conflicts": requeued_conflicts,
                 "requeued_recoverable_blocked": requeued_blocked,
-                "release_id": prior_release_id,
             }
         snapshot = queue.publication_snapshot()
         build_project_image_bundle(

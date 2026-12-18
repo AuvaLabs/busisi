@@ -159,3 +159,21 @@ def test_coverage_cycle_defers_cleanly_when_an_audit_owns_the_lock(tmp_path, mon
         "deferred": True,
         "reason": "another Busisi maintenance cycle is running",
     }
+
+
+def test_no_due_tasks_resume_only_when_publication_is_enabled(monkeypatch):
+    manifest = {"coverage_release": {"release_id": "release"}}
+    calls = []
+
+    def resume(bundle, release_id):
+        calls.append((bundle, release_id))
+        return release_id
+
+    monkeypatch.setattr(automation, "resume_pending_publication", resume)
+    assert automation._resume_existing_release(manifest, publish=False)["deferred"]
+    assert not calls
+
+    recovered = automation._resume_existing_release(manifest, publish=True)
+    assert recovered["published_release_id"] == "release"
+    assert not recovered["deferred"]
+    assert calls == [(automation.OUTPUT, "release")]

@@ -290,3 +290,51 @@ def test_corrupted_previous_archive_requires_full_replacement(publication_worksp
 
     assert len(calls) == 4
     assert executed_sql[1].startswith("DELETE FROM project_images;")
+
+
+def test_invalid_utf8_in_previous_archive_requires_full_replacement(publication_workspace):
+    _, _, calls, executed_sql, bundle = publication_workspace
+    old = bundle("first", coverage_snapshot())
+    publisher.publish_bundle(old)
+    sql = old / "project-images.sql"
+    sql.write_bytes(sql.read_bytes().replace(b"first", b"\xff"))
+    publisher.publish_bundle(bundle("second", coverage_snapshot(note="rechecked")))
+
+    assert len(calls) == 4
+    assert executed_sql[1].startswith("DELETE FROM project_images;")
+
+
+def test_missing_previous_digest_requires_full_replacement(publication_workspace):
+    publications, _, calls, executed_sql, bundle = publication_workspace
+    publisher.publish_bundle(bundle("first", coverage_snapshot()))
+    marker = publications / "first.json"
+    record = json.loads(marker.read_text())
+    del record["sql_sha256"]
+    marker.write_text(json.dumps(record))
+    publisher.publish_bundle(bundle("second", coverage_snapshot(note="rechecked")))
+
+    assert len(calls) == 4
+    assert executed_sql[1].startswith("DELETE FROM project_images;")
+
+
+def test_retry_when_no_new_coverage_rows_are_due(publication_workspace, monkeypatch):
+    publications, _, calls, _, bundle = publication_workspace
+    publisher.publish_bundle(bundle("first", coverage_snapshot()))
+    candidate = bundle("second", coverage_snapshot(note="rechecked"))
+    original_run = publisher._run
+
+    def interrupted(arguments):
+        if "execute" in arguments:
+            raise RuntimeError("import interrupted")
+
+    monkeypatch.setattr(publisher, "_run", interrupted)
+    with pytest.raises(RuntimeError, match="import interrupted"):
+        publisher.publish_bundle(candidate)
+    assert (publications / "database-import.pending").exists()
+
+    monkeypatch.setattr(publisher, "_run", original_run)
+    assert publisher.resume_pending_publication(candidate, "second") == "second"
+    assert len(calls) == 4
+    assert not (publications / "database-import.pending").exists()
+    assert publisher.resume_pending_publication(candidate, "second") is None
+    assert len(calls) == 4

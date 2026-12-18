@@ -84,3 +84,28 @@ def test_finalizes_a_self_verifying_public_coverage_release(tmp_path: Path) -> N
     assert manifest["coverage_release"]["release_id"] == release.release_id
     assert manifest["publish_media"] == []
     assert release.completed_contracts == 1
+
+
+@pytest.mark.parametrize(
+    "media",
+    [
+        None,
+        [None],
+        [{"archive_key": "a", "sha256": "short", "byte_size": 1}],
+        [{"archive_key": "a", "sha256": "a" * 64, "byte_size": 0}],
+        [
+            {"archive_key": "a", "sha256": "a" * 64, "byte_size": 1},
+            {"archive_key": "a", "sha256": "a" * 64, "byte_size": 1},
+        ],
+    ],
+)
+def test_release_gate_rejects_malformed_media_metadata(media):
+    candidate = _manifest(2, 1, [])
+    candidate["media"] = media
+    with pytest.raises(ValueError, match="invalid media"):
+        verify_release_progression(_manifest(2, 1, []), candidate)
+
+
+def test_release_gate_rejects_loss_of_verified_images_even_with_unchanged_contract_count():
+    with pytest.raises(ValueError, match="verified project-image coverage cannot regress"):
+        verify_release_progression(_manifest(2, 1, []), _manifest(2, 0, []))
