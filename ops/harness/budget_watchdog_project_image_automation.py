@@ -267,11 +267,18 @@ def _should_defer_publication(*, claimed: int, previous_manifest: dict[str, obje
     return claimed == 0 and previous_manifest is not None
 
 
-def _resume_existing_release(manifest: dict[str, object], *, publish: bool) -> dict[str, object]:
+def _resume_existing_release(
+    manifest: dict[str, object],
+    *,
+    publish: bool,
+    approved_cloudflare_usage: bool = False,
+) -> dict[str, object]:
     coverage_release = manifest.get("coverage_release")
     release_id = coverage_release.get("release_id") if isinstance(coverage_release, dict) else None
     published = (
-        resume_pending_publication(OUTPUT, release_id)
+        resume_pending_publication(
+            OUTPUT, release_id, approved_cloudflare_usage=approved_cloudflare_usage
+        )
         if publish and isinstance(release_id, str)
         else None
     )
@@ -315,7 +322,35 @@ def _runner(queue: ImageCoverageQueue) -> ProjectImageRunner:
     )
 
 
-def run_cycle(*, limit: int | None, publish: bool, workers: int | None = None) -> dict[str, object]:
+def run_cycle(
+    *,
+    limit: int | None,
+    publish: bool,
+    workers: int | None = None,
+    approved_cloudflare_usage: bool = False,
+) -> dict[str, object]:
+    if publish and not approved_cloudflare_usage:
+        return {
+            "passed": True,
+            "deferred": True,
+            "reason": "Cloudflare usage requires explicit approval",
+            "cloudflare_usage": "approval_required",
+        }
+    return _run_cycle(
+        limit=limit,
+        publish=publish,
+        workers=workers,
+        approved_cloudflare_usage=approved_cloudflare_usage,
+    )
+
+
+def _run_cycle(
+    *,
+    limit: int | None,
+    publish: bool,
+    workers: int | None,
+    approved_cloudflare_usage: bool,
+) -> dict[str, object]:
     controller = load_controller(CONTROLLER)
     selected_limit = limit if limit is not None else controller.batch_limit
     selected_workers = workers if workers is not None else controller.workers
@@ -395,7 +430,11 @@ def run_cycle(*, limit: int | None, publish: bool, workers: int | None = None) -
         if _should_defer_publication(claimed=total.claimed, previous_manifest=previous):
             return {
                 "passed": True,
-                **_resume_existing_release(previous, publish=publish),
+                **_resume_existing_release(
+                    previous,
+                    publish=publish,
+                    approved_cloudflare_usage=approved_cloudflare_usage,
+                ),
                 "queue": queue.summary().status_counts,
                 "queue_outcomes": queue.outcome_counts(),
                 "recovered_leases": recovered_leases,
@@ -418,7 +457,11 @@ def run_cycle(*, limit: int | None, publish: bool, workers: int | None = None) -
             previous_manifest=previous,
         )
         _promote_candidate(release.release_id, previous)
-        published = publish_bundle(OUTPUT) if publish else None
+        published = (
+            publish_bundle(OUTPUT, approved_cloudflare_usage=approved_cloudflare_usage)
+            if publish
+            else None
+        )
         next_controller = advance_controller(controller, _metrics(total))
         save_controller(CONTROLLER, next_controller)
         return {
@@ -446,6 +489,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--workers", type=int)
     parser.add_argument("--publish", action="store_true")
+    parser.add_argument("--approved-cloudflare-usage", action="store_true")
     return parser.parse_args()
 
 
@@ -457,6 +501,7 @@ def main() -> int:
                 limit=options.limit,
                 workers=options.workers,
                 publish=options.publish,
+                approved_cloudflare_usage=options.approved_cloudflare_usage,
             ),
             indent=2,
         )

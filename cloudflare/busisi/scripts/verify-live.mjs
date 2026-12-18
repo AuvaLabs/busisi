@@ -1591,7 +1591,10 @@ const main = async () => {
   }, null, 2));
 };
 
-main().catch((error) => {
+if (!process.argv.includes('--approved-cloudflare-usage')) {
+  console.error('Cloudflare usage requires explicit approval before live verification.');
+  process.exitCode = 2;
+} else main().catch((error) => {
   console.error(JSON.stringify({
     passed: false,
     origin: publicOrigin,

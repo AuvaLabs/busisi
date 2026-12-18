@@ -152,7 +152,7 @@ def test_coverage_cycle_defers_cleanly_when_an_audit_owns_the_lock(tmp_path, mon
 
     monkeypatch.setattr(automation.fcntl, "flock", busy)
 
-    result = run_cycle(limit=1, workers=1, publish=True)
+    result = run_cycle(limit=1, workers=1, publish=True, approved_cloudflare_usage=True)
 
     assert result == {
         "passed": True,
@@ -165,7 +165,8 @@ def test_no_due_tasks_resume_only_when_publication_is_enabled(monkeypatch):
     manifest = {"coverage_release": {"release_id": "release"}}
     calls = []
 
-    def resume(bundle, release_id):
+    def resume(bundle, release_id, *, approved_cloudflare_usage):
+        assert approved_cloudflare_usage
         calls.append((bundle, release_id))
         return release_id
 
@@ -173,7 +174,19 @@ def test_no_due_tasks_resume_only_when_publication_is_enabled(monkeypatch):
     assert automation._resume_existing_release(manifest, publish=False)["deferred"]
     assert not calls
 
-    recovered = automation._resume_existing_release(manifest, publish=True)
+    recovered = automation._resume_existing_release(
+        manifest, publish=True, approved_cloudflare_usage=True
+    )
     assert recovered["published_release_id"] == "release"
     assert not recovered["deferred"]
     assert calls == [(automation.OUTPUT, "release")]
+
+
+def test_unapproved_scheduled_coverage_defers_before_acquiring_or_publishing(monkeypatch):
+    def unexpected(*_args, **_kwargs):
+        raise AssertionError("unapproved scheduled cycle started")
+
+    monkeypatch.setattr(automation, "load_controller", unexpected)
+    result = run_cycle(limit=1, workers=1, publish=True)
+    assert result["deferred"]
+    assert result["cloudflare_usage"] == "approval_required"

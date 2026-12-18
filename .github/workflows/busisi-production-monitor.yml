@@ -1,9 +1,13 @@
 name: Busisi production monitor
 
 on:
-  schedule:
-    - cron: "17 */6 * * *"
   workflow_dispatch:
+    inputs:
+      approved_cloudflare_usage:
+        description: "Explicit approval for this potentially billable verification run"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,6 +18,7 @@ concurrency:
 
 jobs:
   verify-production:
+    if: inputs.approved_cloudflare_usage == true
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
@@ -35,4 +40,4 @@ jobs:
         env:
           BUSISI_ORIGIN: https://busisi-publication.nicholai-imbong.workers.dev
           BUSISI_MONITOR_TOKEN: ${{ secrets.BUSISI_MONITOR_TOKEN }}
-        run: npm run verify:live
+        run: npm run verify:live -- --approved-cloudflare-usage

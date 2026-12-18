@@ -174,7 +174,7 @@ def _write_marker(marker: Path, document: dict[str, Any]) -> None:
     temporary.replace(marker)
 
 
-def _publish_locked(bundle: Path) -> str:
+def _publish_locked(bundle: Path, *, approved_cloudflare_usage: bool) -> str:
     manifest, uploads = _load_verified_bundle(bundle)
     release_id = manifest["coverage_release"]["release_id"]
     marker = PUBLICATIONS / f"{release_id}.json"
@@ -182,6 +182,8 @@ def _publish_locked(bundle: Path) -> str:
     if marker.is_file() and not pending.exists():
         return release_id
 
+    if not approved_cloudflare_usage:
+        raise PermissionError("Cloudflare usage requires explicit approval before publication")
     snapshot_digest, release_sql = _snapshot_identity(bundle / "project-images.sql", manifest)
     migration_digest = _migration_digest()
     previous = _last_publication()
@@ -229,30 +231,43 @@ def _publish_locked(bundle: Path) -> str:
     return release_id
 
 
-def publish_bundle(bundle: Path = DEFAULT_BUNDLE) -> str:
+def publish_bundle(
+    bundle: Path = DEFAULT_BUNDLE,
+    *,
+    approved_cloudflare_usage: bool = False,
+) -> str:
     PUBLICATIONS.mkdir(parents=True, exist_ok=True)
     with (PUBLICATIONS / "publication.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return _publish_locked(bundle)
+        return _publish_locked(bundle, approved_cloudflare_usage=approved_cloudflare_usage)
 
 
-def resume_pending_publication(bundle: Path, release_id: str) -> str | None:
+def resume_pending_publication(
+    bundle: Path,
+    release_id: str,
+    *,
+    approved_cloudflare_usage: bool = False,
+) -> str | None:
     """Retry an unpublished or interrupted release even when no tasks are due."""
     marker = PUBLICATIONS / f"{release_id}.json"
     pending = PUBLICATIONS / "database-import.pending"
     if marker.is_file() and not pending.exists():
         return None
-    return publish_bundle(bundle)
+    return publish_bundle(bundle, approved_cloudflare_usage=approved_cloudflare_usage)
 
 
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bundle", type=Path, default=DEFAULT_BUNDLE)
+    parser.add_argument("--approved-cloudflare-usage", action="store_true")
     return parser.parse_args()
 
 
 def main() -> int:
-    release_id = publish_bundle(arguments().bundle)
+    options = arguments()
+    release_id = publish_bundle(
+        options.bundle, approved_cloudflare_usage=options.approved_cloudflare_usage
+    )
     print(json.dumps({"passed": True, "release_id": release_id}, indent=2))
     return 0
 
