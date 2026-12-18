@@ -839,7 +839,7 @@ const sitemap = () => response(`<?xml version="1.0" encoding="UTF-8"?>
   <url><loc>${SITE.origin}/changes/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/agencies/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/releases/</loc><lastmod>2026-11-03</lastmod></url>
-  <url><loc>${SITE.origin}/budget-trail/</loc><lastmod>2026-11-03</lastmod></url>
+  <url><loc>${SITE.origin}/budget-trail/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>${SITE.origin}/audit/</loc><lastmod>2026-11-15</lastmod></url>
   <url><loc>${SITE.origin}/procurement/</loc><lastmod>2026-11-03</lastmod></url>
   <url><loc>${SITE.origin}/audit/reports/coa-oda-consolidated-2025/</loc><lastmod>2026-11-15</lastmod></url>

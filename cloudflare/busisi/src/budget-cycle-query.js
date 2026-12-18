@@ -1,3 +1,5 @@
+import { senateThirdReading, senateThirdReadingDownload } from './senate-third-reading.js';
+
 export const getBudgetCycleSummary = async (database) => {
   const [metadataResult, stageResult] = await Promise.all([
     database.prepare('SELECT key, value FROM budget_cycle_metadata ORDER BY key').all(),
@@ -6,9 +8,15 @@ export const getBudgetCycleSummary = async (database) => {
       FROM budget_cycle_stages ORDER BY sequence
     `).all(),
   ]);
+  const stages = stageResult.results.map((row) => (
+    row.stage === 'senate_amendment' && row.status === 'unavailable'
+      ? { ...row, status: 'available_elsewhere' }
+      : row
+  ));
   return {
     metadata: Object.fromEntries(metadataResult.results.map(({ key, value }) => [key, value])),
-    stages: stageResult.results,
+    stages,
+    senate_third_reading: { ...senateThirdReading, download_url: senateThirdReadingDownload },
   };
 };
 

@@ -382,3 +382,32 @@ amount. Uncertain project identity links are held back.
 
 The first stable local baseline and its limitations are recorded in
 `docs/data-snapshots/2026-11-02-budget-watchdog.md`.
+
+## FY2027 House and Senate third-reading comparison
+
+The Budget Trail comparison uses the December 10, 2026 Senate version of
+HB 10858. The original BetterGov Budget ZIP and the 12 Senate PDFs are retained
+under `data/budget_watchdog/senate-2027-third-reading-source/`. The House baseline
+uses the saved FY2027 HGAB snapshot. The release manifest includes the exact
+source URLs and SHA-256 values. The direct Senate catalogue still has its
+own document count and acquisition status.
+
+Run the verification from the repository root with Poppler installed.
+
+```bash
+PYTHONPATH=. python3 ops/harness/budget_watchdog_senate_third_reading.py --verify
+```
+
+To generate the release, omit `--verify`. The command verifies the archive
+and PDFs, checks the House row IDs, titles and amounts, checks linked pages
+for the start of the title and the amount, and checks the four project
+program totals against the printed documents. It preserves the two known
+printed rounding differences in Annex A and excludes disputed project rows
+from the public download. Review those rows in the private source folder's
+`needs-review.csv`. Project totals use the complete source tables, including
+rows held back from publication. Revisions to the public output need a new
+versioned directory and corresponding links.
+
+The Senate's third reading and the signed bicameral report are distinct stages.
+For the latter, use the official publication and confirm the fiscal year,
+bill number and signature pages before treating it as the signed report.
