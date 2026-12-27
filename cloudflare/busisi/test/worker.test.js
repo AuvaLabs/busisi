@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
@@ -720,6 +721,14 @@ test('publishes the source-separated FY2027 budget-cycle catalogue', async () =>
   assert.equal(summary.status, 200);
   assert.equal(summaryBody.data.metadata.fiscal_year, '2027');
   assert.equal(summaryBody.data.stages.length, 6);
+  assert.equal(summaryBody.data.stages.find(({ stage }) => stage === 'senate_amendment').status, 'available_elsewhere');
+  const comparison = summaryBody.data.senate_third_reading;
+  assert.equal(comparison.house_rows, 18628);
+  assert.equal(comparison.source_documents.length, 12);
+  assert.equal(comparison.published_rows.projects, 19459);
+  assert.equal(comparison.counts.source_page_needs_check + comparison.counts.identity_needs_checking, 819);
+  const archive = readFileSync(new URL(`../public${comparison.download_url}`, import.meta.url));
+  assert.equal(createHash('sha256').update(archive).digest('hex'), comparison.download_sha256);
   assert.equal(summaryBody.data.stages.find(({ stage }) => stage === 'gaa').status, 'unavailable');
   assert.equal(documentBody.meta.total, 2);
   assert.equal(documentBody.data[0].stage, 'house_gab');

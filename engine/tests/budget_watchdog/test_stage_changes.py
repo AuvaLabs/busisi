@@ -149,3 +149,25 @@ def test_reconciliation_rejects_control_total_mismatch() -> None:
             expected_house_centavos=99_000,
             expected_quarantine_count=0,
         )
+
+
+@pytest.mark.parametrize(
+    ("control", "value", "message"),
+    [
+        ("expected_count", 2, "record count"),
+        ("expected_nep_centavos", 9_999, "NEP control total"),
+        ("expected_house_centavos", 14_999, "House control total"),
+        ("expected_quarantine_count", 1, "quarantine count"),
+    ],
+)
+def test_rejects_each_independent_house_snapshot_control(control, value, message):
+    parsed = parse_hgab_page(_payload([_row()]), artifact_sha256="b" * 64)
+    controls = {
+        "expected_count": 1,
+        "expected_nep_centavos": 10_000,
+        "expected_house_centavos": 15_000,
+        "expected_quarantine_count": 0,
+        control: value,
+    }
+    with pytest.raises(StageChangeSchemaError, match=message):
+        reconcile_hgab_dataset(parsed.records, **controls)

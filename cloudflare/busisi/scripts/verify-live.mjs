@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Resolver } from 'node:dns/promises';
 
 import { INDEX_NOW_KEY, SITE } from '../src/prelaunch-config.js';
@@ -435,6 +436,8 @@ const verifyPages = async () => {
   expectIncludes(budgetTrailText, '/assets/budget-cycle-v1.js', 'budget trail client');
   expectIncludes(budgetTrailText, 'Publisher is not stage', 'budget trail evidence boundary');
   expectIncludes(budgetTrailText, 'Committee Report No. 131', 'Senate committee watch');
+  expectIncludes(budgetTrailText, 'id="senate-third-reading"', 'Senate third-reading comparison');
+  expectIncludes(budgetTrailText, 'Download line items (ZIP)', 'Senate line-item download');
 
   const senateCommittee = await request('/api/v1/senate-committee');
   expectStatus(senateCommittee, 200, '/api/v1/senate-committee');
@@ -1116,9 +1119,22 @@ const verifyData = async () => {
   const unavailableStages = budgetCycle.stages
     .filter(({ status }) => status === 'unavailable')
     .map(({ stage }) => stage);
-  for (const stage of ['senate_committee', 'senate_amendment', 'bicam', 'gaa']) {
+  for (const stage of ['senate_committee', 'bicam', 'gaa']) {
     if (!unavailableStages.includes(stage)) fail(`budget cycle: ${stage} should be unavailable`);
   }
+  const comparison = budgetCycle.senate_third_reading;
+  if (budgetCycle.stages.find(({ stage }) => stage === 'senate_amendment')?.status !== 'available_elsewhere'
+    || comparison?.house_rows !== 18628 || comparison?.source_documents.length !== 12
+    || comparison?.programs.length !== 4
+    || comparison.programs.some((row) => row.senate_centavos - row.house_centavos !== row.change_centavos)) {
+    fail('budget cycle: Senate third-reading comparison is missing or inconsistent');
+  }
+  const senateDownloadPath = '/data/budget/fy2027-senate-third-reading/v1/line-items.zip';
+  if (comparison.download_url !== senateDownloadPath) fail('budget cycle: Senate download path changed');
+  const senateDownload = await request(senateDownloadPath);
+  expectStatus(senateDownload, 200, senateDownloadPath);
+  const senateZipHash = createHash('sha256').update(Buffer.from(await senateDownload.arrayBuffer())).digest('hex');
+  if (senateZipHash !== comparison.download_sha256) fail('budget cycle: Senate download checksum mismatch');
   const cycleDocuments = await readJson('/api/v1/budget-cycle/documents');
   if (cycleDocuments.meta.total !== 6
     || cycleDocuments.meta.review_scope !== 'source_separated_budget_cycle_catalogue') {

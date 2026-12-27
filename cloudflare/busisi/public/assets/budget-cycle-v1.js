@@ -24,7 +24,11 @@ const updateStages = (stages) => {
     card.classList.remove('available', 'partial', 'unavailable');
     card.classList.add(stage.status === 'available_elsewhere' ? 'available' : stage.status);
     const badge = card.querySelector('b');
-    if (badge) badge.textContent = LABELS[stage.status] || stage.status;
+    if (badge) {
+      badge.textContent = stage.stage === 'bicam' && stage.status === 'unavailable'
+        ? 'Signed report pending'
+        : LABELS[stage.status] || stage.status;
+    }
   }
 };
 

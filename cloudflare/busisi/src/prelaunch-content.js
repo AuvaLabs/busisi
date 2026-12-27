@@ -1,3 +1,4 @@
+import { senateThirdReading, senateThirdReadingDownload } from './senate-third-reading.js';
 import { SITE } from './prelaunch-config.js';
 import { dataCss } from './prelaunch-data-styles.js';
 import { changeCss } from './prelaunch-change-styles.js';
@@ -322,17 +323,41 @@ export const releasesBody = `
   </section>
   <section class="release-source" id="source"><div><p class="kicker">Where this information came from</p><h2>One dated workbook, saved exactly as published.</h2><p>Busisi saved the original DBM workbook, checked its published totals, and converted values stated in thousands of pesos into exact peso-and-centavo amounts.</p></div><div><a href="https://www.dbm.gov.ph/index.php?catid=307&amp;id=4405&amp;view=article" target="_blank" rel="noopener noreferrer">Open the official DBM report page</a><dl><dt>Reporting date</dt><dd>31 October 2026</dd><dt>Saved-file check code</dt><dd><code>b051d737ce26f18fd138bb48c086b882a1e762688b0ae4efcf6a04bbae0054e6</code></dd><dt>Totals check</dt><dd>Current GAA and all-source program, release, and balance totals matched the workbook's published totals before publication.</dd></dl></div></section>`;
 
+const wholePesos = (centavos) => `₱${new Intl.NumberFormat('en-PH').format(BigInt(centavos) / 100n)}`;
+const recordCount = (count) => new Intl.NumberFormat('en-PH').format(count);
+
+const senateComparison = () => {
+  const { programs, counts, published_rows: tables, source_documents: sources } = senateThirdReading;
+  const held = (counts.identity_needs_checking ?? 0) + (counts.source_page_needs_check ?? 0);
+  const cards = programs.map((program) => {
+    const change = program.change_centavos;
+    return `<article><h3>${escapeHtml(program.label)}</h3><p><strong>${wholePesos(Math.abs(change))} ${change < 0 ? 'less' : 'more'}</strong><br>House ${wholePesos(program.house_centavos)}<br>Senate ${wholePesos(program.senate_centavos)}</p></article>`;
+  }).join('');
+  const sourceLinks = sources.map(({ url, title }) => `<li><a href="${escapeHtml(url)}">${escapeHtml(title)}</a></li>`).join('');
+  return `
+    <section class="committee-watch" id="senate-third-reading" aria-labelledby="senate-third-reading-heading">
+      <header><h2 id="senate-third-reading-heading">What changed from the House bill to the Senate bill?</h2><p>The Senate approved its version of House Bill 10858 on December 10, 2026. Busisi checked the four program totals below against the printed budget documents.</p></header>
+      <div class="committee-watch-grid">${cards}<article><h3>What these figures show</h3><p>Proposed amounts at two stages of the same budget. The bicameral agreement and actual spending are separate records.</p></article></div>
+      <h3>Check a line item</h3>
+      <p>The download contains ${recordCount(tables.projects)} project comparisons with source pages, ${recordCount(tables['annex-a'])} lines from the Senate's amendments, ${recordCount(tables['general-summary'])} rows from its budget summary, and ${recordCount(tables.provisions)} changes to written budget rules. The amendments and summary include subtotals. Adding all their rows would count some amounts twice.</p>
+      <p>Busisi kept ${recordCount(held)} project rows out of the download while their identity or cited amount needs checking. For unchanged projects that the Senate annexes do not list, the project file carries forward the House amount and leaves the Senate page blank.</p>
+      <p><a class="button" href="${senateThirdReadingDownload}" download>Download line items (ZIP)</a></p>
+      <details><summary>Where this information came from</summary><p>Busisi checked copies of the Senate's PDFs and the saved House bill. BetterGov Budget provided the document copies and the starting tables. Open the cited page before quoting an individual project.</p><ul>${sourceLinks}</ul><p><a href="${escapeHtml(senateThirdReading.source_url)}">Read the BetterGov Budget source notes</a></p></details>
+    </section>`;
+};
+
 export const budgetCycleBody = `
-  <section class="data-intro cycle-intro"><div><p class="kicker">FY2027 publication trail</p><h1>Follow the FY2027 budget through each published stage.</h1><p class="lede">See which legislative documents Busisi found, which copies were saved and checked, and which stages are still unavailable.</p></div><aside class="snapshot-card"><span>Current Senate portal list</span><strong>6 records</strong><p>4 House bill volumes<br>2 supporting fiscal records<br>2 saved copies checked</p><a href="/methodology/#budget-cycle">Read the stage rules</a></aside></section>
+  <section class="data-intro cycle-intro"><div><p class="kicker">FY2027 publication trail</p><h1>Follow the FY2027 budget through each published stage.</h1><p class="lede">See which legislative documents Busisi found, which copies were saved and checked, and which stages are still unavailable.</p></div><aside class="snapshot-card"><span>Saved Senate portal list</span><strong>6 records</strong><p>4 House bill volumes<br>2 supporting fiscal records<br>2 saved copies checked</p><a href="/methodology/#budget-cycle">Read the stage rules</a></aside></section>
   <section class="cycle-boundary"><strong>Publisher is not stage.</strong><p>A Senate-hosted document is not automatically a Senate-stage document. HB 10858 as approved by the House remains a House bill even when the Senate portal publishes a copy.</p></section>
   <section class="cycle-map" data-budget-cycle aria-label="FY2027 budget publication stages">
     <article class="cycle-stage available" data-cycle-stage="nep"><span>01 · Executive proposal</span><h2>NEP</h2><p>Available through DBM and the existing Busisi comparison page.</p><b>Available elsewhere</b></article>
     <article class="cycle-stage partial" data-cycle-stage="house_gab"><span>02 · House</span><h2>House bill, third reading</h2><p>Four volumes identified in the Senate publication catalogue.</p><b>Partial catalogue</b></article>
     <article class="cycle-stage unavailable" data-cycle-stage="senate_committee"><span>03 · Senate review</span><h2>Senate committee stage</h2><p>Committee Report No. 131 is on the watch list. Its official report and project schedules are not in Busisi yet.</p><b>Watching official source</b></article>
-    <article class="cycle-stage unavailable" data-cycle-stage="senate_amendment"><span>04 · Senate action</span><h2>Senate amendments</h2><p>Busisi has not found a comparable FY2027 document.</p><b>Not yet found</b></article>
-    <article class="cycle-stage unavailable" data-cycle-stage="bicam"><span>05 · Totals check</span><h2>Bicameral report</h2><p>Busisi has not found a comparable FY2027 document.</p><b>Not yet found</b></article>
+    <article class="cycle-stage available" data-cycle-stage="senate_amendment"><span>04 · Senate action</span><h2>Senate bill, third reading</h2><p><a href="#senate-third-reading">Compare it with the House bill</a>.</p><b>Available elsewhere</b></article>
+    <article class="cycle-stage unavailable" data-cycle-stage="bicam"><span>05 · House and Senate agreement</span><h2>Bicameral report</h2><p>House and Senate negotiators agreed on December 15, 2026. The Senate calendar lists December 21 for signing and December 23 for ratification.</p><a href="https://budget-transparency-portal.senate.gov.ph/schedules">Check the Senate calendar</a><b>Signed report pending</b></article>
     <article class="cycle-stage unavailable" data-cycle-stage="gaa"><span>06 · Enacted law</span><h2>General Appropriations Act</h2><p>Busisi has not found an enacted FY2027 GAA.</p><b>Not yet found</b></article>
   </section>
+  ${senateComparison()}
   <section class="committee-watch" data-senate-committee>
     <header><p class="kicker">Senate committee watch</p><h2>Committee Report No. 131</h2><p data-senate-committee-status>The official report and project schedules are not in Busisi yet. No project or peso change is shown from news reports alone.</p></header>
     <div class="committee-watch-grid">
