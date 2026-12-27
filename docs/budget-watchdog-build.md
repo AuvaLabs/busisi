@@ -321,16 +321,15 @@ with:
 
 ```bash
 cd cloudflare/busisi
-npm run verify:live
+npm run verify:live -- --approved-cloudflare-usage
 npm run submit:indexnow
 ```
 
 The live harness verifies DNS, HTTPS, canonical metadata, discovery files,
 security headers, exact dataset counts, artifact hashes, representative source
 queries, reviewed and quarantined dossier boundaries, redirects and assets.
-The credential-free GitHub production monitor runs this contract every six
-hours from `.github/workflows/busisi-production-monitor.yml`. Monitoring is
-read-only and cannot deploy or mutate D1.
+The GitHub production monitor is manually dispatched after Cloudflare usage
+approval. Monitoring is read-only and cannot deploy or mutate D1.
 
 `.github/workflows/source-drift-monitor.yml` independently checks source
 revisions and catalogues every six hours and retains the archived responses and
@@ -411,3 +410,29 @@ versioned directory and corresponding links.
 The Senate's third reading and the signed bicameral report are distinct stages.
 For the latter, use the official publication and confirm the fiscal year,
 bill number and signature pages before treating it as the signed report.
+
+## Cloudflare spending approval
+
+Automatic project-image publication and full public-site verification defer
+until the owner has approved potentially billable usage. The operational and
+scheduled audit jobs continue local source checks and record deferred
+Cloudflare steps explicitly. The operational audit reads D1 control-plane
+24-hour usage metrics without executing SQL.
+
+For a specific operation, obtain prior approval for its expected additional
+cost before passing `--approved-cloudflare-usage` to an image publisher, an
+operational audit, or a manual Worker command. Use the argument for that run
+only. Once approved, use the existing entry points.
+
+```bash
+PYTHONPATH=. python3 ops/harness/budget_watchdog_project_image_automation.py --publish --approved-cloudflare-usage
+PYTHONPATH=. python3 ops/harness/budget_watchdog_operational_audit.py --approved-cloudflare-usage
+cd cloudflare/busisi
+npm run deploy:publication -- --approved-cloudflare-usage
+npm run verify:live -- --approved-cloudflare-usage
+```
+
+Cloudflare Workers spending limits act account-wide, start above zero, and
+do not cover D1 or R2. Reporting can lag. Public traffic and existing stored
+data can still incur usage charges. The local approval gate controls Busisi
+maintenance commands.

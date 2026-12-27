@@ -15,7 +15,7 @@ def test_operational_audit_serializes_with_coverage_worker(tmp_path, monkeypatch
     monkeypatch.setattr(
         operational_audit,
         "_run_audit",
-        lambda *, pipeline_busy, full_integrity: (
+        lambda *, pipeline_busy, full_integrity, approved_cloudflare_usage: (
             7 if pipeline_busy is False and full_integrity is False else 1
         ),
     )
@@ -37,7 +37,7 @@ def test_operational_audit_continues_when_coverage_worker_is_busy(tmp_path, monk
     monkeypatch.setattr(
         operational_audit,
         "_run_audit",
-        lambda *, pipeline_busy, full_integrity: (
+        lambda *, pipeline_busy, full_integrity, approved_cloudflare_usage: (
             observed.append(pipeline_busy or full_integrity) or 0
         ),
     )
@@ -160,3 +160,34 @@ def test_local_senate_monitor_respects_backoff_and_alerts(tmp_path, monkeypatch)
     assert result["returncode"] == 0
     assert saved_report == report
     assert path == report_path
+
+
+def test_unapproved_cloudflare_audit_step_never_runs_a_remote_command(monkeypatch):
+    def unexpected(*_args, **_kwargs):
+        raise AssertionError("unapproved Cloudflare command started")
+
+    monkeypatch.setattr(operational_audit, "_run", unexpected)
+    result = operational_audit._cloudflare_step(
+        ["npx", "wrangler", "d1", "execute"], approved_cloudflare_usage=False
+    )
+    assert result["deferred"]
+    assert result["returncode"] is None
+
+
+def test_d1_usage_snapshot_runs_control_plane_info_only(monkeypatch):
+    calls = []
+
+    def run(command, *, cwd):
+        calls.append(command)
+        return {
+            "returncode": 0,
+            "stdout": json.dumps({"rows_read_24h": 123, "rows_written_24h": 456}),
+        }
+
+    monkeypatch.setattr(operational_audit, "_run", run)
+    assert operational_audit._d1_usage_snapshot() == {
+        "status": "available",
+        "rows_read_24h": 123,
+        "rows_written_24h": 456,
+    }
+    assert calls == [["npx", "wrangler", "d1", "info", "busisi-publication", "--json"]]

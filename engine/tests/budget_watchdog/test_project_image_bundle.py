@@ -210,3 +210,36 @@ def test_materializes_media_when_a_held_record_becomes_publishable(tmp_path) -> 
     assert [item.name for item in (output / "media").iterdir()] == [
         f"{image.inspection.sha256}.jpg"
     ]
+
+
+@pytest.mark.parametrize(
+    "previous",
+    [
+        {"media": "invalid"},
+        {"media": [None]},
+        {"media": [{"archive_key": "a", "sha256": "short", "byte_size": 1}]},
+        {"contracts": "invalid"},
+    ],
+)
+def test_invalid_previous_manifest_cannot_suppress_a_media_upload(tmp_path, previous):
+    source = tmp_path / "source.jpg"
+    source.write_bytes(JPEG)
+    with pytest.raises(ValueError, match="previous project-image manifest"):
+        build_project_image_bundle(
+            (_coverage("24EXACT1"),),
+            (_image("24EXACT1", "1" * 64, source),),
+            "2026-11-03T10:00:00+00:00",
+            tmp_path / "bundle",
+            previous_manifest=previous,
+        )
+
+
+def test_rejects_missing_and_same_size_tampered_new_media(tmp_path):
+    source = tmp_path / "source.jpg"
+    image = _image("24EXACT1", "1" * 64, source)
+    coverage = (_coverage("24EXACT1"),)
+    with pytest.raises(ValueError, match="payload is missing"):
+        build_project_image_bundle(coverage, (image,), "2026-11-03T10:00:00+00:00", tmp_path / "missing")
+    source.write_bytes(JPEG[:-1] + b"\x00")
+    with pytest.raises(ValueError, match="does not match"):
+        build_project_image_bundle(coverage, (image,), "2026-11-03T10:00:00+00:00", tmp_path / "tampered")

@@ -20,8 +20,21 @@ public system deterministic, evidence-first and independent of model APIs.
 - Keep functions focused and handle boundary errors explicitly.
 - Sanitize generated HTML and use parameterized database queries.
 - Do not add secrets, model credentials or model API dependencies.
-- Run Python, Worker and production contract tests before release.
+- Run Python and Worker tests before release. Run the production contract after
+  the required Cloudflare usage approval.
 - Use commit messages in the form `<type>: <description>`.
+
+## Cloudflare costs
+
+- The existing subscription is authorized. Any additional charge requires the
+  owner's explicit approval before the operation. If included usage cannot be
+  verified, treat the operation as potentially billable.
+- Scheduled jobs must defer production publication and full live contract
+  verification while approval is absent. Continue local evidence and source checks.
+- Use the explicit manual approval argument only after approval of the intended
+  operation and its expected additional cost. Never add it to recurring jobs.
+- Cloudflare account settings are shared with other projects. Confirm scope before
+  changing an account-wide limit or subscription. Report remaining usage exposure.
 
 ## Public language
 

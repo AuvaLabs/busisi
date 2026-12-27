@@ -22,17 +22,20 @@ PUBLIC_RELEASE_FILES = (
 )
 
 
-def test_busisi_production_monitor_is_scheduled_and_uses_a_scoped_secret() -> None:
+def test_busisi_production_monitor_requires_approval_and_uses_a_scoped_secret() -> None:
     document = WORKFLOW.read_text(encoding="utf-8")
 
-    assert "schedule:" in document
-    assert 'cron: "17 */6 * * *"' in document
+    assert "schedule:" not in document
     assert "workflow_dispatch:" in document
+    assert "approved_cloudflare_usage:" in document
+    assert "required: true" in document
+    assert "default: false" in document
+    assert "if: inputs.approved_cloudflare_usage == true" in document
     assert "contents: read" in document
     assert "actions/checkout@v7" in document
     assert "actions/setup-node@v7" in document
     assert "npm ci" in document
-    assert "npm run verify:live" in document
+    assert "npm run verify:live -- --approved-cloudflare-usage" in document
     assert "BUSISI_ORIGIN: https://busisi-publication.nicholai-imbong.workers.dev" in document
     assert "BUSISI_MONITOR_TOKEN: ${{ secrets.BUSISI_MONITOR_TOKEN }}" in document
 
