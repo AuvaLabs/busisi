@@ -74,6 +74,16 @@ def main() -> int:
             else "check_failed"
         )
         alert = _failure_alert(failure, strict=args.strict)
+        if (
+            args.respect_backoff
+            and alert == "stale_source"
+            and failure["monitor_state"] == "access_blocked"
+            and previous
+            and previous.get("monitor_state") == "access_blocked"
+            and previous.get("alert_reason") == alert
+        ):
+            _record_attempt(args.output, {**failure, "alert_reason": alert, "already_reported": True})
+            return 0
         _record_attempt(args.output, {**failure, "alert_reason": alert})
         return 3 if alert else 0
     report = json.loads((args.output / "report.json").read_text(encoding="utf-8"))
@@ -147,7 +157,8 @@ def format_summary(report: dict[str, object]) -> str:
         f"- {next_label} (UTC): `{report.get('next_check_at') or 'unknown'}`",
     ]
     if report.get("alert_reason"):
-        lines.append(f"- Alert: `{report['alert_reason']}`")
+        suffix = " (already reported)" if report.get("already_reported") else ""
+        lines.append(f"- Alert: `{report['alert_reason']}`{suffix}")
     if state == "waiting_for_next_check" and report.get("status") == "drift_detected":
         lines.append("- The previous check found catalogue changes that need review.")
     if report.get("error"):

@@ -75,6 +75,35 @@ def test_pcab_snapshot_rejects_partial_or_malformed_tables() -> None:
         )
 
 
+def test_monitor_quarantines_only_invalid_numbers_and_preserves_the_count() -> None:
+    rows = [
+        ["1", "ACME", "123", "", "A", "2027-01-01", "1"],
+        ["2", "OTHER", "C", "", "D", "2028-12-14", "1"],
+    ]
+    options = {"retrieved_on": date(2026, 12, 27), "source_sha256": "a" * 64}
+    with pytest.raises(ValueError, match="must contain digits"):
+        parse_pcab_regular_licenses(_payload(rows), **options)
+    snapshot = parse_pcab_regular_licenses(
+        _payload(rows), quarantine_invalid_numbers=True, **options
+    )
+    assert snapshot.record_count == 1
+    assert list(snapshot.licenses_by_number) == ["123"]
+    assert [(r.record_id, r.license_number) for r in snapshot.quarantined] == [("2", "C")]
+    assert snapshot.record_count + len(snapshot.quarantined) == len(rows)
+    with pytest.raises(ValueError, match="validity date"):
+        parse_pcab_regular_licenses(
+            _payload([rows[0], [*rows[1][:5], "bad", "1"]]),
+            quarantine_invalid_numbers=True,
+            **options,
+        )
+    with pytest.raises(ValueError, match="duplicate"):
+        parse_pcab_regular_licenses(
+            _payload([rows[0], ["1", *rows[1][1:]]]),
+            quarantine_invalid_numbers=True,
+            **options,
+        )
+
+
 def test_parses_valid_pcab_license_detail() -> None:
     payload = b"""
     <div><h2>License Valid!</h2></div>

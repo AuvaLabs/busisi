@@ -564,6 +564,25 @@ def test_rejects_missing_or_duplicate_dbm_catalog_entries() -> None:
         parse_dbm_release_catalog(escaped, 2026)
 
 
+def test_pcab_quarantine_is_reviewed_and_never_counts_toward_floor() -> None:
+    row = {"record_id": "2", "firm_name": "OTHER", "license_number": "C", "valid_to": "2028-12-14"}
+    baseline = {"pcab": {"minimum_records": 10, "quarantined": [row]}}
+    observed = {"pcab": {"records": 10, "quarantined": [row]}}
+    assert compare_observations(baseline, observed) == ()
+    observed["pcab"]["records"] = 9
+    observed["pcab"]["quarantined"] = [{**row, "record_id": "3"}]
+    assert compare_observations(baseline, observed) == (
+        "pcab: records fell below the reviewed floor",
+        "pcab: quarantined records changed",
+    )
+    with pytest.raises(SourceMonitorError, match="quarantined"):
+        compare_observations(baseline, {"pcab": {"records": 10, "quarantined": [row, row]}})
+    with pytest.raises(SourceMonitorError, match="do not reconcile"):
+        compare_observations(
+            baseline, {"pcab": {"records": 10, "source_records": 10, "quarantined": [row]}}
+        )
+
+
 def test_compares_observations_without_hiding_added_or_changed_records() -> None:
     baseline = {
         "datasets": {"gaa": {"revision": "a" * 40}},
