@@ -600,6 +600,33 @@ def test_cli_reports_blocked_access_and_retry_with_strict_alerts(
     assert "Next retry eligible (UTC): `2026-11-16T08:30:00+00:00`" in summary
 
 
+def test_scheduled_block_alerts_once_and_preserves_stale_status(tmp_path, monkeypatch) -> None:
+    def fail(_baseline, output_dir, *, previous_report=None):
+        failure = {
+            "passed": False,
+            "status": "acquisition_failure",
+            "failure_kind": "access_denied",
+            "freshness_state": "stale",
+            "error": "source blocked",
+        }
+        (output_dir / "report.json").write_text(json.dumps(failure))
+        raise SenateMonitorError("source blocked", failure_kind="access_denied")
+
+    monkeypatch.setattr(senate_monitor_cli, "run_senate_monitor", fail)
+    monkeypatch.setattr(
+        "sys.argv", ["senate-monitor", "--output", str(tmp_path), "--strict", "--respect-backoff"]
+    )
+    assert senate_monitor_cli.main() == 3
+    assert senate_monitor_cli.main() == 0
+    report = json.loads((tmp_path / "report.json").read_text())
+    assert report["passed"] is False
+    assert report["monitor_state"] == "access_blocked"
+    assert report["alert_reason"] == "stale_source"
+    assert "already reported" in senate_monitor_cli.format_summary(report)
+    monkeypatch.setattr("sys.argv", ["senate-monitor", "--output", str(tmp_path), "--strict"])
+    assert senate_monitor_cli.main() == 3
+
+
 def test_cli_alerts_on_catalogue_change_after_backoff(tmp_path, monkeypatch) -> None:
     (tmp_path / "state.json").write_text(
         json.dumps(

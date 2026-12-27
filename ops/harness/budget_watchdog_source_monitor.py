@@ -175,7 +175,7 @@ def _observe(
         max_attempts=3,
     )
     pcab_artifact, pcab = acquire_pcab_regular_licenses(
-        pcab_fetcher, archive, retrieved_at=now
+        pcab_fetcher, archive, retrieved_at=now, quarantine_invalid_numbers=True
     )
     artifacts.append(
         {
@@ -211,6 +211,8 @@ def _observe(
         "pcab": {
             "sha256": pcab.source_sha256,
             "records": pcab.record_count,
+            "source_records": pcab.record_count + len(pcab.quarantined),
+            "quarantined": pcab.quarantine_records(),
             "retrieved_on": pcab.retrieved_on.isoformat(),
             "detail_records": [
                 {
@@ -261,6 +263,8 @@ def run_monitor(
         )
         stable = _stable_observation(observed)
         if write_baseline:
+            if observed["pcab"]["quarantined"]:
+                raise SourceMonitorError("PCAB quarantined records require individual review")
             baseline_path.parent.mkdir(parents=True, exist_ok=True)
             baseline_path.write_text(
                 json.dumps(stable, indent=2, sort_keys=True) + "\n", encoding="utf-8"

@@ -370,6 +370,12 @@ def _run_audit(
         issues.append("poverty source status publication failed")
     if senate["returncode"] == DRIFT_EXIT:
         issues.append("Senate catalogue drift requires review")
+    elif (
+        senate_report
+        and senate_report.get("monitor_state") == "access_blocked"
+        and senate["returncode"] != 0
+    ):
+        issues.append("Senate catalogue access blocked and source evidence is stale")
     elif senate["returncode"] != 0 or senate_report is None:
         issues.append("Senate catalogue monitor did not produce a usable report")
     if not live["deferred"] and live["returncode"] != 0:
@@ -412,6 +418,7 @@ def _run_audit(
             "monitor_state": senate_report.get("monitor_state") if senate_report else "missing",
             "next_check_at": senate_report.get("next_check_at") if senate_report else None,
             "alert_reason": senate_report.get("alert_reason") if senate_report else None,
+            "already_reported": bool(senate_report and senate_report.get("already_reported")),
             "freshness_state": (
                 senate_report.get("freshness_state") if senate_report else "unknown"
             ),

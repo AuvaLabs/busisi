@@ -68,7 +68,15 @@
     }
   ],
   "pcab": {
-    "minimum_records": 18422,
+    "minimum_records": 17795,
+    "quarantined": [
+      {
+        "firm_name": "JIBRAN CONSTRUCTION",
+        "license_number": "C",
+        "record_id": "132385",
+        "valid_to": "2028-12-14"
+      }
+    ],
     "required_detail_records": [
       {
         "firm_name": "SAN RAFAEL BUILDERS",
@@ -93,6 +101,12 @@
         "license_number": "43584",
         "record_id": "116367",
         "valid_to": "2027-02-01"
+      },
+      {
+        "firm_name": "GLIFS CONSTRUCTION",
+        "license_number": "45383",
+        "record_id": "116453",
+        "valid_to": "2027-01-08"
       },
       {
         "firm_name": "RAND CHARLIE ENTERPRISES",
@@ -161,10 +175,34 @@
         "valid_to": "2027-09-05"
       },
       {
+        "firm_name": "TOCHIGI-KEN TECHNOLOGIES INTERNATIONAL INC.",
+        "license_number": "35198",
+        "record_id": "123453",
+        "valid_to": "2028-04-28"
+      },
+      {
         "firm_name": "MEGA SPEED ICT SOLUTIONS INC.",
         "license_number": "53424",
         "record_id": "125332",
         "valid_to": "2027-09-20"
+      },
+      {
+        "firm_name": "REV1 CONSTRUCTION CORP.",
+        "license_number": "55339",
+        "record_id": "125458",
+        "valid_to": "2027-07-07"
+      },
+      {
+        "firm_name": "DAV-LEY CONSTRUCTION SERVICES INC",
+        "license_number": "47201",
+        "record_id": "127884",
+        "valid_to": "2027-11-05"
+      },
+      {
+        "firm_name": "JHI CONSTRUCTION & SUPPLY",
+        "license_number": "19317",
+        "record_id": "129223",
+        "valid_to": "2029-06-30"
       },
       {
         "firm_name": "PVL CONSTRUCTION, INC.",
@@ -177,28 +215,48 @@
         "license_number": "54086",
         "record_id": "130166",
         "valid_to": "2027-12-05"
+      },
+      {
+        "firm_name": "ROTAFLEX CONSTRUCTION AND DEVELOPMENT CORP",
+        "license_number": "23408",
+        "record_id": "130427",
+        "valid_to": "2029-07-11"
+      },
+      {
+        "firm_name": "RDAZ DRILLING AND PUMPS SERVICES",
+        "license_number": "56148",
+        "record_id": "131924",
+        "valid_to": "2027-10-23"
+      },
+      {
+        "firm_name": "VICENTE T. LAO CONSTRUCTION",
+        "license_number": "7040",
+        "record_id": "132213",
+        "valid_to": "2029-11-25"
       }
     ],
     "reviewed_transition": {
-      "active_detail_records": 18,
-      "added_records": 138,
-      "changed_retained_records": 1,
-      "observed_on": "2026-11-21",
-      "observed_records": 18560,
-      "observed_sha256": "fe93cc4e516d52571eadd96fbe0a0e3f2b160b3810673304b47aa899a448d8d1",
+      "active_detail_records": 26,
+      "added_records": 306,
+      "changed_retained_records": 3,
+      "observed_on": "2026-12-27",
+      "observed_records": 18101,
+      "observed_sha256": "cba4aef9f96a423c08434622098268edd0240822d0fdb77f217e644f8381e851",
       "removed_active_records": 5,
-      "removed_expired_records": 177,
-      "reviewed_records": 18604,
-      "reviewed_sha256": "220dd4e215e86377e2d61309ef81baa2459e1e789e0b4677c686bf7bef20ae71",
+      "removed_expired_records": 675,
+      "reviewed_records": 18475,
+      "reviewed_sha256": "b2a69ebbf70c11c2f5541c0b0bd43a7ac764e3d4150924044294b10fd71cccd0",
       "verified_active_omission_ids": [
-        "112411",
-        "118744",
-        "119616",
-        "119797",
-        "129587"
+        "116453",
+        "123453",
+        "125458",
+        "129223",
+        "130427"
       ],
       "verified_changed_ids": [
-        "130166"
+        "127884",
+        "131924",
+        "132213"
       ]
     }
   },
