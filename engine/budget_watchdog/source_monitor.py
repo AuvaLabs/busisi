@@ -28,6 +28,7 @@ def review_pcab_transition(
     reviewed_sha256: str,
     observed_sha256: str,
     observed_on: str,
+    quarantine_invalid_numbers: bool = False,
 ) -> dict[str, Any]:
     """Classify a PCAB count drop using two fully validated archived snapshots."""
     try:
@@ -43,6 +44,7 @@ def review_pcab_transition(
         observed_payload,
         retrieved_on=comparison_date,
         source_sha256=observed_sha256,
+        quarantine_invalid_numbers=quarantine_invalid_numbers,
     )
 
     def by_record(snapshot: Any) -> dict[str, tuple[Any, ...]]:
@@ -73,7 +75,7 @@ def review_pcab_transition(
         for record_id in retained_ids
         if reviewed_rows[record_id] != observed_rows[record_id]
     )
-    passed = not removed_active and not changed
+    passed = not removed_active and not changed and not observed.quarantined
     return {
         "passed": passed,
         "observed_on": comparison_date.isoformat(),
@@ -81,6 +83,7 @@ def review_pcab_transition(
         "observed_sha256": observed_sha256,
         "reviewed_records": reviewed.record_count,
         "observed_records": observed.record_count,
+        "quarantined": observed.quarantine_records(),
         "removed_expired_records": len(removed_expired),
         "removed_active_records": len(removed_active),
         "added_records": len(added_ids),
@@ -306,6 +309,37 @@ def parse_dbm_release_catalog(
     return records
 
 
+def _pcab_quarantine(value: Any) -> dict[str, tuple[str, str, str]]:
+    if not isinstance(value, list):
+        raise SourceMonitorError("PCAB quarantined records must be a list")
+    records: dict[str, tuple[str, str, str]] = {}
+    for item in value:
+        if not isinstance(item, dict):
+            raise SourceMonitorError("PCAB quarantined record must be an object")
+        record_id = item.get("record_id")
+        number = item.get("license_number")
+        name = item.get("firm_name")
+        validity = item.get("valid_to")
+        if (
+            not isinstance(record_id, str)
+            or not record_id.isdigit()
+            or record_id in records
+            or not isinstance(number, str)
+            or not number.strip()
+            or number.strip().isdigit()
+            or not isinstance(name, str)
+            or not name.strip()
+            or not isinstance(validity, str)
+        ):
+            raise SourceMonitorError("PCAB quarantined record identity is invalid")
+        try:
+            date.fromisoformat(validity)
+        except ValueError as exc:
+            raise SourceMonitorError("PCAB quarantined record validity is invalid") from exc
+        records[record_id] = (name, number, validity)
+    return records
+
+
 def _pcab_detail_records(
     value: Any,
     *,
@@ -346,12 +380,19 @@ def _pcab_detail_records(
     return records
 
 
-def _compare_pcab_details(
+def _compare_pcab_records(
     baseline_pcab: dict[str, Any], observed_pcab: dict[str, Any]
 ) -> list[str]:
     required = _pcab_detail_records(baseline_pcab.get("required_detail_records"), observed=False)
     observed = _pcab_detail_records(observed_pcab.get("detail_records"), observed=True)
     differences = []
+    expected_quarantine = _pcab_quarantine(baseline_pcab.get("quarantined", []))
+    observed_quarantine = _pcab_quarantine(observed_pcab.get("quarantined", []))
+    accounted_records = observed_pcab["records"] + len(observed_quarantine)
+    if observed_pcab.get("source_records", accounted_records) != accounted_records:
+        raise SourceMonitorError("PCAB validated and quarantined records do not reconcile")
+    if expected_quarantine != observed_quarantine:
+        differences.append("pcab: quarantined records changed")
     if set(required) != set(observed):
         differences.append("pcab: required detail record set changed")
     for record_id in sorted(set(required) & set(observed), key=int):
@@ -395,5 +436,5 @@ def compare_observations(baseline: dict[str, Any], observed: dict[str, Any]) -> 
         raise SourceMonitorError("PCAB observed record count is invalid")
     if observed_pcab_records < minimum_pcab_records:
         differences.append("pcab: records fell below the reviewed floor")
-    differences.extend(_compare_pcab_details(baseline.get("pcab", {}), observed.get("pcab", {})))
+    differences.extend(_compare_pcab_records(baseline_pcab, observed["pcab"]))
     return tuple(differences)

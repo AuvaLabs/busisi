@@ -72,6 +72,18 @@ class PcabSnapshot:
     source_sha256: str
     record_count: int
     licenses_by_number: Mapping[str, tuple[PcabLicense, ...]]
+    quarantined: tuple[PcabLicense, ...] = ()
+
+    def quarantine_records(self) -> list[dict[str, str]]:
+        return [
+            {
+                "record_id": item.record_id,
+                "firm_name": item.firm_name,
+                "license_number": item.license_number,
+                "valid_to": item.valid_to.isoformat(),
+            }
+            for item in self.quarantined
+        ]
 
     def verify(self, license_number: str) -> PcabVerification:
         normalized = normalize_license_number(license_number)
@@ -213,7 +225,7 @@ def _optional_text(value: Any, label: str) -> str:
     return value.strip()
 
 
-def _license(row: Any) -> PcabLicense:
+def _license(row: Any, *, quarantine_invalid_numbers: bool) -> PcabLicense:
     item = _object(row, "row")
     cells = item.get("cell")
     if not isinstance(cells, list) or len(cells) != PCAB_CELL_COUNT:
@@ -229,16 +241,21 @@ def _license(row: Any) -> PcabLicense:
     ]
     if values[0] != _text(item.get("id"), "row id"):
         raise ValueError("PCAB row id does not match its first cell")
+    if not values[0].isdigit():
+        raise ValueError("PCAB record id must contain digits")
     try:
         valid_to = date.fromisoformat(values[5])
     except ValueError as exc:
         raise ValueError("PCAB validity date must use ISO format") from exc
     if values[6] not in {"0", "1"}:
         raise ValueError("PCAB government-infrastructure value is invalid")
+    number = values[2]
+    if number.isdigit() or not quarantine_invalid_numbers:
+        number = normalize_license_number(number)
     return PcabLicense(
         record_id=values[0],
         firm_name=values[1],
-        license_number=normalize_license_number(values[2]),
+        license_number=number,
         amo=values[3],
         category=values[4],
         valid_to=valid_to,
@@ -251,6 +268,7 @@ def parse_pcab_regular_licenses(
     *,
     retrieved_on: date,
     source_sha256: str,
+    quarantine_invalid_numbers: bool = False,
 ) -> PcabSnapshot:
     """Validate a complete page from the official PCAB verification grid."""
 
@@ -270,10 +288,18 @@ def parse_pcab_regular_licenses(
     records = document.get("records")
     if not isinstance(records, int) or records != len(rows):
         raise ValueError("PCAB record count does not match returned rows")
-    licenses = tuple(_license(row) for row in rows)
+    licenses = tuple(
+        _license(row, quarantine_invalid_numbers=quarantine_invalid_numbers) for row in rows
+    )
+    if len({item.record_id for item in licenses}) != len(licenses):
+        raise ValueError("PCAB response contains duplicate record ids")
     grouped: dict[str, list[PcabLicense]] = defaultdict(list)
+    quarantined = []
     for license_record in licenses:
-        grouped[license_record.license_number].append(license_record)
+        if license_record.license_number.isdigit():
+            grouped[license_record.license_number].append(license_record)
+        else:
+            quarantined.append(license_record)
     index = MappingProxyType(
         {
             number: tuple(sorted(items, key=lambda item: (item.valid_to, item.record_id)))
@@ -283,8 +309,9 @@ def parse_pcab_regular_licenses(
     return PcabSnapshot(
         retrieved_on=retrieved_on,
         source_sha256=source_sha256,
-        record_count=len(licenses),
+        record_count=len(licenses) - len(quarantined),
         licenses_by_number=index,
+        quarantined=tuple(quarantined),
     )
 
 
@@ -293,6 +320,7 @@ def acquire_pcab_regular_licenses(
     archive: ArtifactArchive,
     *,
     retrieved_at: datetime | None = None,
+    quarantine_invalid_numbers: bool = False,
 ) -> tuple[ArchivedArtifact, PcabSnapshot]:
     """Establish a PCAB session, archive one complete grid response, and validate it."""
 
@@ -309,6 +337,7 @@ def acquire_pcab_regular_licenses(
         acquisition.payload,
         retrieved_on=timestamp.date(),
         source_sha256=artifact.sha256,
+        quarantine_invalid_numbers=quarantine_invalid_numbers,
     )
     return artifact, snapshot
 

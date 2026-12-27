@@ -367,9 +367,12 @@ stores the final response from each attempted path and treats an interactive
 challenge as a single failed observation instead of repeatedly requesting the
 same challenge page. A challenged primary render receives one bounded attempt
 through the official lowercase page alias before the source is marked
-unavailable. Strict automation fails when the last successful check is
-older than 24 hours or when catalogue drift is observed. No failure can rewrite
-the reviewed catalogue.
+unavailable. Strict automation alerts when evidence becomes stale, when a
+catalogue changes or when a source response fails validation. A scheduled
+retry of the same reported access block retains its failed observation and
+retry time without opening a duplicate alert. A successful check resets that
+state. Manual checks still report stale evidence as a failure. No failure
+can rewrite the reviewed catalogue.
 
 The FY2027 committee-stage layer is separate from the NEP-to-House comparison.
 Its current state watches Committee Report No. 131 without publishing figures
